@@ -1,0 +1,2676 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análise Demanda vs Capacidade - Laser</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #1a202c;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-align: center;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            margin-bottom: 40px;
+            font-size: 1.1em;
+        }
+        
+        .capacity-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            color: white;
+        }
+        
+        .financial-section {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            color: white;
+        }
+        
+        .capacity-grid, .financial-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .capacity-card, .financial-card {
+            background: rgba(255,255,255,0.15);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .capacity-card label, .financial-card label {
+            display: block;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+            opacity: 0.9;
+        }
+        
+        .capacity-card input, .financial-card input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 8px;
+            font-size: 1.2em;
+            background: rgba(255,255,255,0.9);
+            font-weight: 600;
+        }
+        
+        .capacity-card input:disabled {
+            background: #f5f5f5;
+            color: #2c2c2c;
+            border-color: #d0d0d0;
+            font-weight: 700;
+        }
+        
+        .item-section {
+            margin: 30px 0;
+        }
+        
+        .items-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .btn-add-item {
+            background: #4a4a4a;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85em;
+        }
+        
+        .btn-add-item:hover {
+            background: #2c2c2c;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(74, 74, 74, 0.3);
+        }
+        
+        .item-card {
+            background: #f7fafc;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 2px solid #e2e8f0;
+            position: relative;
+        }
+        
+        .item-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        
+        .item-input {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .item-input label {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+        
+        .item-input input {
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1em;
+        }
+        
+        .btn-remove {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #f56565;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .results-table th {
+            background: #2d3748;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        
+        .results-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #4a5568;
+        }
+        
+        .results-table tr:hover {
+            background: #f7fafc;
+        }
+        
+        .kpis-section {
+            margin-top: 40px;
+            padding: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            color: white;
+        }
+        
+        .kpis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .kpi-category {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .kpi-category h3 {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            border-bottom: 2px solid rgba(255,255,255,0.3);
+            padding-bottom: 10px;
+        }
+        
+        .kpi-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            font-size: 0.95em;
+        }
+        
+        .kpi-value {
+            font-weight: 700;
+            font-size: 1.1em;
+        }
+        
+        .alert {
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-weight: 600;
+        }
+        
+        .alert-success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 2px solid #48bb78;
+        }
+        
+        .alert-warning {
+            background: #feebc8;
+            color: #7c2d12;
+            border: 2px solid #dd6b20;
+        }
+        
+        .alert-danger {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 2px solid #e53e3e;
+        }
+        
+        .scenarios-section {
+            margin-top: 40px;
+            padding: 30px;
+            background: #f7fafc;
+            border-radius: 15px;
+            border: 2px solid #e2e8f0;
+        }
+        
+        .scenarios-header {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .scenario-name-input {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        .btn-save-scenario {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1em;
+            white-space: nowrap;
+        }
+        
+        .btn-save-scenario:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-export-current-pdf {
+            background: linear-gradient(135deg, #9f7aea 0%, #805ad5 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1em;
+            white-space: nowrap;
+        }
+        
+        .btn-export-current-pdf:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(159, 122, 234, 0.4);
+        }
+        
+        .scenarios-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .scenarios-table th {
+            background: #2d3748;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85em;
+        }
+        
+        .scenarios-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #4a5568;
+            font-size: 0.9em;
+        }
+        
+        .scenarios-table tr:hover {
+            background: #f7fafc;
+        }
+        
+        .btn-load-scenario, .btn-delete-scenario, .btn-export-pdf {
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85em;
+            margin-right: 5px;
+            transition: all 0.3s;
+        }
+        
+        .btn-load-scenario {
+            background: #4299e1;
+        }
+        
+        .btn-load-scenario:hover {
+            background: #3182ce;
+        }
+        
+        .btn-delete-scenario {
+            background: #f56565;
+        }
+        
+        .btn-delete-scenario:hover {
+            background: #e53e3e;
+        }
+        
+        .btn-export-pdf {
+            background: #9f7aea;
+        }
+        
+        .btn-export-pdf:hover {
+            background: #805ad5;
+        }
+        
+        .text-right {
+            text-align: right;
+        }
+        
+        .highlight {
+            font-weight: 700;
+            color: #2d3748;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+            
+            .item-inputs {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Estilo para seções colapsáveis minimalistas */
+        details {
+            transition: all 0.2s ease;
+        }
+        
+        details summary {
+            transition: all 0.2s ease;
+        }
+        
+        details summary:hover {
+            background: #ebebeb !important;
+        }
+        
+        details[open] summary {
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        details summary::-webkit-details-marker {
+            display: none;
+        }
+        
+        details summary::before {
+            content: '▶';
+            display: inline-block;
+            margin-right: 8px;
+            transition: transform 0.2s ease;
+            font-size: 0.7em;
+            color: #6b6b6b;
+        }
+        
+        details[open] summary::before {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚙️ ANÁLISE DEMANDA vs CAPACIDADE</h1>
+        <p class="subtitle">Engenharia de Produção - Máquina Laser</p>
+        
+        <!-- SISTEMA DE ABAS -->
+        <div style="display: flex; background: #2d3748; border-radius: 15px 15px 0 0; overflow: hidden; margin: -40px -40px 0 -40px;">
+            <button class="tab-btn active" onclick="switchTab('produto')" style="flex: 1; padding: 20px; text-align: center; color: white; font-weight: 600; cursor: pointer; border: none; background: #667eea; transition: all 0.3s; font-size: 1.1em;">
+                📋 Apresentação do Produto
+            </button>
+            <button class="tab-btn" onclick="switchTab('analise')" style="flex: 1; padding: 20px; text-align: center; color: rgba(255,255,255,0.7); font-weight: 600; cursor: pointer; border: none; background: #2d3748; transition: all 0.3s; font-size: 1.1em;">
+                ⚙️ Análise de Capacidade
+            </button>
+            <button class="tab-btn" onclick="switchTab('catalogo')" style="flex: 1; padding: 20px; text-align: center; color: rgba(255,255,255,0.7); font-weight: 600; cursor: pointer; border: none; background: #2d3748; transition: all 0.3s; font-size: 1.1em;">
+                📦 Catálogo de Materiais
+            </button>
+        </div>
+        
+        <!-- CONTEÚDO ABA APRESENTAÇÃO DO PRODUTO -->
+        <div id="produto" class="tab-content" style="display: block; padding: 0;">
+            
+            <!-- Cabeçalho com Controles -->
+            <div style="background: linear-gradient(135deg, #2c2c2c 0%, #4a4a4a 100%); padding: 20px; color: white; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.2);">
+                <div style="display: flex; justify-content: space-between; align-items: center; max-width: 1400px; margin: 0 auto; flex-wrap: wrap; gap: 15px;">
+                    <div>
+                        <h2 style="margin: 0; font-size: 1.8em;">📋 CATÁLOGO INFINITY LINE</h2>
+                        <p style="margin: 5px 0 0 0; opacity: 0.9; font-size: 0.95em;">Sistemas Laser CO₂ • SEI Laser - Made in Italy</p>
+                    </div>
+                    <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+                        <div style="background: rgba(255,255,255,0.15); padding: 8px 15px; border-radius: 6px; font-size: 0.9em;">
+                            Página <span id="pageNum">1</span> / <span id="pageCount">28</span>
+                        </div>
+                        <button onclick="downloadInfinityPDF()" style="background: white; color: #2c2c2c; padding: 10px 20px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.3s;">
+                            <span style="font-size: 1.2em;">📥</span>
+                            <span>Baixar PDF</span>
+                        </button>
+                        <button onclick="switchTab('analise')" style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.3s;">
+                            <span>📊 Ir para Análise</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Container do PDF -->
+            <div id="pdfContainer" style="background: #525659; min-height: calc(100vh - 100px); padding: 20px; overflow-y: auto;">
+                <div style="max-width: 1000px; margin: 0 auto; background: white; box-shadow: 0 4px 20px rgba(0,0,0,0.3); border-radius: 8px; overflow: hidden;">
+                    <!-- Canvas para renderizar PDF -->
+                    <div id="pdfViewer" style="width: 100%;"></div>
+                    
+                    <!-- Loading -->
+                    <div id="pdfLoading" style="text-align: center; padding: 100px 20px; color: #6b6b6b;">
+                        <div style="font-size: 3em; margin-bottom: 20px;">📄</div>
+                        <h3 style="margin: 0 0 10px 0;">Carregando Catálogo INFINITY Line...</h3>
+                        <p style="margin: 0;">Por favor, aguarde enquanto preparamos o conteúdo.</p>
+                        <div style="margin-top: 20px;">
+                            <div style="display: inline-block; width: 50px; height: 50px; border: 5px solid #f3f3f3; border-top: 5px solid #4a4a4a; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Erro -->
+                    <div id="pdfError" style="display: none; text-align: center; padding: 100px 20px; color: #e74c3c;">
+                        <div style="font-size: 3em; margin-bottom: 20px;">⚠️</div>
+                        <h3 style="margin: 0 0 10px 0;">Não foi possível carregar o PDF</h3>
+                        <p style="margin: 0 0 20px 0;">O arquivo <strong>Infinity_Line_2023_Catalogo.pdf</strong> deve estar na mesma pasta que o sistema.</p>
+                        <button onclick="downloadInfinityPDF()" style="background: #4a4a4a; color: white; padding: 12px 30px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                            📥 Baixar PDF Manualmente
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <style>
+                @keyframes spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                }
+            </style>
+
+            <!-- Script para carregar e renderizar PDF -->
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+            <script>
+                // Configurar PDF.js
+                if (typeof pdfjsLib !== 'undefined') {
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+                    let pdfDoc = null;
+                    let currentPage = 1;
+                    let totalPages = 0;
+
+                    // Carregar PDF
+                    async function loadPDF() {
+                        try {
+                            console.log('Iniciando carregamento do PDF...');
+                            const loadingTask = pdfjsLib.getDocument('Infinity_Line_2023_Catalogo.pdf');
+                            
+                            pdfDoc = await loadingTask.promise;
+                            totalPages = pdfDoc.numPages;
+                            
+                            console.log('PDF carregado:', totalPages, 'páginas');
+                            document.getElementById('pageCount').textContent = totalPages;
+                            document.getElementById('pdfLoading').style.display = 'none';
+                            
+                            // Renderizar todas as páginas em sequência
+                            await renderAllPages();
+                            
+                        } catch (error) {
+                            console.error('Erro ao carregar PDF:', error);
+                            document.getElementById('pdfLoading').style.display = 'none';
+                            document.getElementById('pdfError').style.display = 'block';
+                        }
+                    }
+
+                    // Renderizar todas as páginas
+                    async function renderAllPages() {
+                        const viewer = document.getElementById('pdfViewer');
+                        viewer.innerHTML = ''; // Limpar conteúdo anterior
+                        
+                        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                            // Criar container para cada página
+                            const pageContainer = document.createElement('div');
+                            pageContainer.style.cssText = 'margin-bottom: 0; page-break-after: always; position: relative;';
+                            pageContainer.id = `page-${pageNum}`;
+                            pageContainer.dataset.page = pageNum;
+                            
+                            // Número da página
+                            const pageLabel = document.createElement('div');
+                            pageLabel.style.cssText = 'position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.7); color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.85em; z-index: 10;';
+                            pageLabel.textContent = `Página ${pageNum}/${totalPages}`;
+                            pageContainer.appendChild(pageLabel);
+                            
+                            const canvas = document.createElement('canvas');
+                            canvas.style.cssText = 'width: 100%; height: auto; display: block;';
+                            
+                            pageContainer.appendChild(canvas);
+                            viewer.appendChild(pageContainer);
+                            
+                            // Renderizar página
+                            await renderPage(pageNum, canvas);
+                        }
+                        
+                        console.log('Todas as páginas renderizadas!');
+                    }
+
+                    // Renderizar uma página específica
+                    async function renderPage(pageNum, canvas) {
+                        const page = await pdfDoc.getPage(pageNum);
+                        
+                        // Configurar escala para boa qualidade
+                        const scale = 2.0;
+                        const viewport = page.getViewport({ scale: scale });
+                        
+                        const context = canvas.getContext('2d');
+                        canvas.height = viewport.height;
+                        canvas.width = viewport.width;
+                        
+                        const renderContext = {
+                            canvasContext: context,
+                            viewport: viewport
+                        };
+                        
+                        await page.render(renderContext).promise;
+                    }
+
+                    // Atualizar número da página atual baseado no scroll
+                    function updateCurrentPage() {
+                        const container = document.getElementById('pdfContainer');
+                        const scrollTop = container.scrollTop + 150; // Offset para considerar cabeçalho
+                        
+                        // Encontrar qual página está mais visível
+                        for (let i = 1; i <= totalPages; i++) {
+                            const pageElement = document.getElementById(`page-${i}`);
+                            if (pageElement) {
+                                const rect = pageElement.getBoundingClientRect();
+                                const containerRect = container.getBoundingClientRect();
+                                
+                                // Se a página está visível no viewport
+                                if (rect.top <= containerRect.top + 200 && rect.bottom >= containerRect.top + 200) {
+                                    document.getElementById('pageNum').textContent = i;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    // Adicionar listener de scroll
+                    document.getElementById('pdfContainer').addEventListener('scroll', updateCurrentPage);
+
+                    // Carregar PDF quando a aba estiver visível
+                    setTimeout(() => {
+                        if (document.getElementById('produto').style.display !== 'none') {
+                            loadPDF();
+                        }
+                    }, 100);
+                }
+            </script>
+
+        </div>
+
+        <!-- CONTEÚDO ABA ANÁLISE -->
+        <div id="analise" class="tab-content" style="display: none; padding: 40px;">
+        
+        <!-- PARÂMETROS OPERACIONAIS E FINANCEIROS - LAYOUT MINIMALISTA -->
+        <div style="background: white; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 20px; overflow: hidden;">
+            
+            <!-- Capacidade da Máquina -->
+            <details open>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.1em;">⚙️</span>
+                    <span>CAPACIDADE DA MÁQUINA</span>
+                </summary>
+                <div style="padding: 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Horas/Mês</label>
+                        <input type="number" id="horasMensais" value="528" step="1" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Eficiência (%)</label>
+                        <input type="number" id="eficiencia" value="85" step="1" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Tempo Útil (s)</label>
+                        <input type="text" id="tempoUtil" disabled style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em; background: #f9f9f9;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Tempo Base (s)</label>
+                        <input type="number" id="tempoBase" value="0.3" step="0.1" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Fator Perímetro (s/cm)</label>
+                        <input type="number" id="fatorPerimetro" value="0.108" step="0.001" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                </div>
+            </details>
+            
+            <!-- Parâmetros Financeiros -->
+            <details open>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.1em;">💰</span>
+                    <span>PARÂMETROS FINANCEIROS</span>
+                </summary>
+                <div style="padding: 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Energia (R$/h)</label>
+                        <input type="number" id="custoEnergia" value="5.6" step="0.01" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Nº Operadores</label>
+                        <input type="number" id="numOperadores" value="9" step="1" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Salário/Op (R$)</label>
+                        <input type="number" id="salarioOperador" value="3000" step="1" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Markup</label>
+                        <input type="number" id="markup" value="3" step="0.1" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Regime Tributário</label>
+                        <select id="regimeTributario" onchange="calcularImpostos()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.85em; background: white;">
+                            <option value="presumido">Lucro Presumido (6,65%)</option>
+                            <option value="real" selected>Lucro Real (34%)</option>
+                            <option value="simples">Simples Nacional (6%)</option>
+                        </select>
+                        <small id="composicaoImpostos" style="font-size: 0.7em; color: #6b6b6b; display: block; margin-top: 2px;">Sobre lucro: IRPJ + CSLL</small>
+                    </div>
+                </div>
+            </details>
+            
+            <!-- Custos Adicionais -->
+            <details>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.1em;">📊</span>
+                    <span>CUSTOS ADICIONAIS</span>
+                </summary>
+                <div style="padding: 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Manutenção (R$/mês)</label>
+                        <input type="number" id="custoManutencao" value="0" step="0.01" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Depreciação (R$/mês)</label>
+                        <input type="number" id="custoDepreciacao" value="3500" step="0.01" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Aluguel (R$/mês)</label>
+                        <input type="number" id="custoAluguel" value="6000" step="0.01" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Outros (R$/mês)</label>
+                        <input type="number" id="outrosCustos" value="1500" step="0.01" onchange="calculate()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                    </div>
+                </div>
+            </details>
+            
+            <!-- Garantia Estendida -->
+            <details>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.1em;">🛡️</span>
+                    <span>GARANTIA ESTENDIDA</span>
+                </summary>
+                <div style="padding: 15px;">
+                    <div style="background: #f9f9f9; padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 0.85em; color: #6b6b6b;">
+                        <strong>Tubo Laser:</strong> Vida útil 25.000h | Garantia €6.000/ano (anos 2-3)
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Garantia Anual (€)</label>
+                            <input type="number" id="garantiaAnualEuros" value="6000" step="100" onchange="calcularGarantia()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Cotação Euro (R$)</label>
+                            <input type="number" id="cotacaoEuro" value="6.20" step="0.01" onchange="calcularGarantia()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Custo Anual (R$)</label>
+                            <input type="text" id="garantiaAnualReais" disabled style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em; background: #f9f9f9; font-weight: 600; color: #4a4a4a;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Custo Mensal (R$)</label>
+                            <input type="text" id="garantiaMensal" disabled style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em; background: #f9f9f9; font-weight: 600; color: #4a4a4a;">
+                        </div>
+                    </div>
+                </div>
+            </details>
+            
+            <!-- Substituição do Tubo -->
+            <details>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.1em;">🔧</span>
+                    <span>SUBSTITUIÇÃO DO TUBO</span>
+                </summary>
+                <div style="padding: 15px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px;">
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Custo Tubo (€)</label>
+                            <input type="number" id="custoTuboEuros" value="18000" step="100" onchange="calcularSubstituicao()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Impostos (%)</label>
+                            <input type="number" id="impostoImportacao" value="92" step="0.1" onchange="calcularSubstituicao()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.75em; color: #6b6b6b; display: block; margin-bottom: 4px;">Cotação (R$)</label>
+                            <input type="number" id="cotacaoEuroSubst" value="6.20" step="0.01" onchange="calcularSubstituicao()" style="width: 100%; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 0.9em;">
+                        </div>
+                    </div>
+                    <div style="background: #f9f9f9; padding: 10px; border-radius: 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; font-size: 0.85em; margin-bottom: 10px;">
+                        <div>
+                            <div style="color: #6b6b6b; font-size: 0.8em;">Total (R$)</div>
+                            <div id="custoTotalReais" style="font-weight: 700; color: #d32f2f;">R$ 214.272</div>
+                        </div>
+                        <div>
+                            <div style="color: #6b6b6b; font-size: 0.8em;">Reserva Mensal</div>
+                            <div id="reservaMensal" style="font-weight: 700; color: #4a4a4a;">R$ 4.528/mês</div>
+                        </div>
+                        <div>
+                            <div style="color: #6b6b6b; font-size: 0.8em;">Vida Útil Estimada</div>
+                            <div id="vidaRealEstimada" style="font-weight: 700; color: #4a4a4a;">-- meses</div>
+                        </div>
+                    </div>
+                    <div style="display: none;">
+                        <span id="horasMensaisInfo"></span>
+                        <span id="vidaUtilMeses"></span>
+                        <span id="ocupacaoInfo"></span>
+                        <span id="vidaUtilParaReserva"></span>
+                        <span id="reservaMensalRecomendada"></span>
+                        <span id="custoBaseEuros"></span>
+                        <span id="custoTotalEuros"></span>
+                    </div>
+                </div>
+            </details>
+            
+        </div>
+        
+        <!-- ITENS DE DEMANDA - SEÇÃO COLAPSÁVEL -->
+        <div style="background: white; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 20px; overflow: hidden;">
+            <details open>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; justify-content: space-between;">
+                    <span style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 1.1em;">📦</span>
+                        <span>ITENS DE DEMANDA</span>
+                    </span>
+                    <button class="btn-add-item" onclick="addItem(); event.stopPropagation();" style="margin: 0; padding: 8px 16px; background: #4a4a4a; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85em; font-weight: 600; transition: background 0.2s;">
+                        + Adicionar Item
+                    </button>
+                </summary>
+                <div style="padding: 15px;">
+                    <div id="itemsContainer"></div>
+                </div>
+            </details>
+        </div>
+        
+        <div id="alertContainer"></div>
+        
+        <!-- KPIs GERENCIAIS - SEÇÃO COLAPSÁVEL -->
+        <div style="background: white; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 20px; overflow: hidden;">
+            <details open>
+                <summary style="padding: 12px 15px; background: #f5f5f5; cursor: pointer; user-select: none; font-weight: 600; color: #2c2c2c; font-size: 0.9em; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.1em;">📈</span>
+                    <span>KPIs GERENCIAIS</span>
+                </summary>
+                <div style="padding: 15px;">
+                    <div class="kpis-grid">
+                        <div class="kpi-category">
+                            <h3>💰 FINANCEIRO</h3>
+                            <div class="kpi-item">
+                                <span>Faturamento Mensal:</span>
+                                <span class="kpi-value" id="faturamentoTotal">R$ 0</span>
+                            </div>
+                            <div class="kpi-item" style="border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; margin-bottom: 8px;">
+                                <span style="font-weight: 700;">
+                                    Custo Total Produção: 
+                                    <span style="cursor: help; color: #4a4a4a; font-size: 0.85em; font-weight: 600; background: #f5f5f5; padding: 2px 6px; border-radius: 3px; margin-left: 4px;" title="COMPOSIÇÃO DO CUSTO:
+• Material (filme/tecido por m²)
+• Energia (R$/hora de operação)
+• Mão de Obra Direta (salário operadores)
+• Manutenção (garantia estendida)
+• Depreciação (desgaste equipamento)
+• Aluguel/Espaço (ocupação física)
+• Outros Custos Fixos
+
+TOTAL = Material + (Tempo × Custo/Segundo)
+onde Custo/Segundo inclui TUDO acima">ℹ️ Ver Composição</span>
+                                </span>
+                                <span class="kpi-value" id="custoTotalProducao" style="font-weight: 700;">R$ 0</span>
+                            </div>
+                            
+                            <!-- Breakdown Detalhado -->
+                            <div style="background: #f9f9f9; padding: 12px; border-radius: 6px; margin-bottom: 12px; border-left: 3px solid #4a4a4a;">
+                                <div style="font-size: 0.8em; font-weight: 600; color: #4a4a4a; margin-bottom: 8px;">📋 COMPOSIÇÃO DO CUSTO TOTAL:</div>
+                                
+                                <div style="font-size: 0.75em; color: #2c2c2c; line-height: 1.6;">
+                                    <div style="margin-bottom: 4px;">
+                                        <strong>1. MATERIAL</strong> (varia por peça)
+                                    </div>
+                                    <div style="padding-left: 15px; margin-bottom: 6px; color: #6b6b6b;">
+                                        Filme/tecido × área (cm²) → R$/peça
+                                    </div>
+                                    
+                                    <div style="margin-bottom: 4px;">
+                                        <strong>2. CUSTO MÁQUINA</strong> (tempo × custo/segundo)
+                                    </div>
+                                    <div style="padding-left: 15px; color: #6b6b6b;">
+                                        <div>• Energia: R$ <span id="infoEnergia">5,60</span>/h</div>
+                                        <div>• Folha MOD: R$ <span id="infoFolha">12.000</span>/mês</div>
+                                        <div>• Manutenção: R$ <span id="infoManutencao">0</span>/mês</div>
+                                        <div>• Depreciação: R$ <span id="infoDepreciacao">3.500</span>/mês</div>
+                                        <div>• Aluguel: R$ <span id="infoAluguel">6.000</span>/mês</div>
+                                        <div>• Outros Fixos: R$ <span id="infoOutros">1.500</span>/mês</div>
+                                    </div>
+                                    
+                                    <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #d0d0d0; font-weight: 600;">
+                                        Custo/Hora = R$ <span id="infoCustoHora">0</span>/h<br>
+                                        Custo/Segundo = R$ <span id="infoCustoSegundo">0</span>/s
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="kpi-item" style="padding-left: 15px; font-size: 0.9em; color: #6b6b6b;">
+                                <span>↳ Custos Fixos (já inclusos):</span>
+                                <span class="kpi-value" id="custosFixos">R$ 0</span>
+                            </div>
+                            <div class="kpi-item" style="padding-left: 15px; font-size: 0.9em; color: #6b6b6b; border-bottom: 1px solid #e0e0e0; padding-bottom: 8px; margin-bottom: 8px;">
+                                <span id="folhaMODLabel">↳ Folha MOD (já inclusa):</span>
+                                <span class="kpi-value" id="folhaMOD">R$ 0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Impostos:</span>
+                                <span class="kpi-value" id="impostos">R$ 0</span>
+                            </div>
+                            <div class="kpi-item" style="background: #f5f5f5; padding: 8px; border-radius: 6px; margin-top: 8px;">
+                                <span style="font-weight: 700; font-size: 1.1em;">Lucro Líquido:</span>
+                                <span class="kpi-value" id="lucroLiquido" style="color: #4a4a4a; font-size: 1.3em; font-weight: 700;">R$ 0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Margem Líquida:</span>
+                                <span class="kpi-value" id="margemLiquida">0%</span>
+                            </div>
+                        </div>
+                        
+                        <div class="kpi-category">
+                            <h3>📊 PRODUTIVIDADE</h3>
+                            <div class="kpi-item">
+                                <span>Peças Totais/Mês:</span>
+                                <span class="kpi-value" id="pecasTotais">0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Faturamento/Hora:</span>
+                                <span class="kpi-value" id="faturamentoHora">R$ 0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Lucro/Hora:</span>
+                                <span class="kpi-value" id="lucroHora">R$ 0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Ticket Médio:</span>
+                                <span class="kpi-value" id="ticketMedio">R$ 0</span>
+                            </div>
+                        </div>
+                        
+                        <div class="kpi-category">
+                            <h3>⚡ EFICIÊNCIA</h3>
+                            <div class="kpi-item">
+                                <span>Custo/Hora Máquina:</span>
+                                <span class="kpi-value" id="custoHoraMaquina">R$ 0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>ROI Horário:</span>
+                                <span class="kpi-value" id="roiHorario">0%</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Ponto de Equilíbrio:</span>
+                                <span class="kpi-value" id="pontoEquilibrio">R$ 0</span>
+                            </div>
+                            <div class="kpi-item">
+                                <span>Horas Ocupadas:</span>
+                                <span class="kpi-value" id="horasOcupadas">0h</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 30px;">
+                        <h3 style="margin-bottom: 15px; color: #4a4a4a;">📊 CAPACIDADE & PERFORMANCE</h3>
+                        <div class="capacity-grid">
+                            <div class="capacity-card">
+                                <label>Ocupação (%)</label>
+                                <input type="text" id="ocupacao" disabled style="background: #f5f5f5; color: #2c2c2c; border-color: #d0d0d0; font-weight: 700;">
+                            </div>
+                            <div class="capacity-card">
+                                <label>Folga (%)</label>
+                                <input type="text" id="folga" disabled style="background: #f5f5f5; color: #2c2c2c; border-color: #d0d0d0; font-weight: 700;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </div>
+        
+        <table class="results-table">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Material</th>
+                    <th>Dimensões</th>
+                    <th class="text-right">Perímetro (cm)</th>
+                    <th class="text-right">Tempo/Peça (s)</th>
+                    <th class="text-right">Qtd/Mês</th>
+                    <th class="text-right">Custo Unit.</th>
+                    <th class="text-right">Preço Unit.</th>
+                    <th class="text-right">Tempo Total (s)</th>
+                    <th class="text-right">Faturamento</th>
+                    <th class="text-right">Custo Total</th>
+                    <th class="text-right highlight">Lucro Total</th>
+                    <th class="text-right">% Cap.</th>
+                </tr>
+            </thead>
+            <tbody id="resultsBody">
+            </tbody>
+        </table>
+        
+        <h2 style="color: #2d3748; margin: 40px 0 20px 0;">📋 HISTÓRICO DE CENÁRIOS</h2>
+        <div class="scenarios-section">
+            <div class="scenarios-header">
+                <div class="scenario-name-input">
+                    <input type="text" id="scenarioName" placeholder="Nome do cenário (ex: Cenário Base, Alta Demanda, etc.)" style="width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1em;">
+                </div>
+                <button class="btn-save-scenario" onclick="saveScenario()">💾 Salvar Cenário Atual</button>
+                <button class="btn-export-current-pdf" onclick="exportCurrentScenarioPDF()">📄 Exportar Atual em PDF</button>
+            </div>
+            
+            <div id="scenariosTableContainer">
+                <table class="scenarios-table">
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Data</th>
+                            <th>Ocupação %</th>
+                            <th>Status</th>
+                            <th>Faturamento</th>
+                            <th>Lucro</th>
+                            <th>Margem %</th>
+                            <th>Peças/mês</th>
+                            <th>Operadores</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scenariosTableBody">
+                        <tr>
+                            <td colspan="10" style="text-align: center; padding: 30px; color: #718096;">
+                                Nenhum cenário salvo ainda. Use o botão "💾 Salvar Cenário Atual" acima.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div style="margin-top: 20px; display: flex; gap: 10px;">
+                <button class="btn-load-scenario" onclick="exportScenarios()">📥 Exportar Comparativo CSV</button>
+                <button class="btn-export-pdf" onclick="exportScenariosXLSX()">📊 Exportar Comparativo XLSX</button>
+            </div>
+        </div>
+        </div>
+        </div>
+        <!-- FIM ABA ANÁLISE -->
+        
+        <!-- ABA CATÁLOGO DE MATERIAIS -->
+        <div id="catalogo" class="tab-content" style="display: none; padding: 40px;">
+            <h1>📦 CATÁLOGO DE MATERIAIS</h1>
+            <p class="subtitle">Filmes para Transfer - TEGAPE TEC LTDA</p>
+            
+            <!-- FILTROS -->
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 25px; border-radius: 15px; margin-bottom: 30px; color: white;">
+                <h2 style="margin-bottom: 15px;">🔍 Filtros</h2>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-size: 0.9em;">Buscar Material</label>
+                        <input type="text" id="searchMaterial" onkeyup="filterMaterials()" placeholder="Digite para buscar..." style="width: 100%; padding: 10px; border: 2px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 1em;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-size: 0.9em;">Tipo de Filme</label>
+                        <select id="filterTipo" onchange="filterMaterials()" style="width: 100%; padding: 10px; border: 2px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 1em;">
+                            <option value="">Todos</option>
+                            <option value="SOFT PU">SOFT PU</option>
+                            <option value="3D-900">3D-900</option>
+                            <option value="GLITTER">GLITTER</option>
+                            <option value="REFLETIVO">REFLETIVO</option>
+                            <option value="STRETCH">STRETCH</option>
+                            <option value="FLOCADO">FLOCADO</option>
+                            <option value="HOLO">HOLO</option>
+                            <option value="3D-PUFF">3D-PUFF</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-size: 0.9em;">Largura</label>
+                        <select id="filterLargura" onchange="filterMaterials()" style="width: 100%; padding: 10px; border: 2px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 1em;">
+                            <option value="">Todas</option>
+                            <option value="0.45">0,45 m</option>
+                            <option value="0.50">0,50 m</option>
+                            <option value="0.51">0,51 m</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- RESUMO -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 30px;">
+                <div style="background: #ebf8ff; padding: 20px; border-radius: 10px; text-align: center; border: 2px solid #4299e1;">
+                    <div style="font-size: 0.9em; color: #2c5282; margin-bottom: 5px;">Total de Materiais</div>
+                    <div style="font-size: 2em; font-weight: 700; color: #2c5282;" id="totalMaterials">24</div>
+                </div>
+                <div style="background: #c6f6d5; padding: 20px; border-radius: 10px; text-align: center; border: 2px solid #48bb78;">
+                    <div style="font-size: 0.9em; color: #22543d; margin-bottom: 5px;">Preço Médio</div>
+                    <div style="font-size: 2em; font-weight: 700; color: #22543d;" id="avgPrice">R$ 58,65</div>
+                </div>
+                <div style="background: #e9d8fd; padding: 20px; border-radius: 10px; text-align: center; border: 2px solid #9f7aea;">
+                    <div style="font-size: 0.9em; color: #553c9a; margin-bottom: 5px;">Tipos Diferentes</div>
+                    <div style="font-size: 2em; font-weight: 700; color: #553c9a;">8</div>
+                </div>
+            </div>
+            
+            <!-- TABELA DE MATERIAIS -->
+            <div style="background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                <table class="results-table" id="materialsTable">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Descrição</th>
+                            <th>Tipo</th>
+                            <th>Cor</th>
+                            <th class="text-right">Largura</th>
+                            <th class="text-right">Vlr Unit (R$/m)</th>
+                            <th class="text-right">Total c/ IPI</th>
+                            <th class="text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="materialsTableBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <!-- FIM ABA CATÁLOGO -->
+        
+    </div>
+
+    <script>
+        let itemCount = 0;
+        let scenarios = [];
+        
+        // Calcular impostos baseado no regime tributário
+        function calcularImpostos() {
+            const regime = document.getElementById('regimeTributario').value;
+            let aliquota = 0;
+            let descricao = '';
+            
+            if (regime === 'presumido') {
+                aliquota = 6.65;
+                descricao = 'Sobre faturamento: IRPJ (1,92%) + CSLL (1,08%) + PIS (0,65%) + COFINS (3%)';
+            } else if (regime === 'real') {
+                aliquota = 34.0;
+                descricao = 'Sobre lucro: IRPJ (15% + 10% adic.) + CSLL (9%)';
+            } else if (regime === 'simples') {
+                aliquota = 6.0;
+                descricao = 'Sobre faturamento: Simples Nacional Anexo III';
+            }
+            
+            document.getElementById('composicaoImpostos').textContent = descricao;
+            
+            // Recalcular
+            calculate();
+        }
+        
+        // Calcular garantia estendida
+        function calcularGarantia() {
+            const garantiaAnualEuros = parseFloat(document.getElementById('garantiaAnualEuros').value) || 6000;
+            const cotacaoEuro = parseFloat(document.getElementById('cotacaoEuro').value) || 6.20;
+            
+            // Total para 2 anos (ano 2 e ano 3)
+            const garantiaTotalEuros = garantiaAnualEuros * 2;
+            const garantiaTotalReais = garantiaTotalEuros * cotacaoEuro;
+            const garantiaAnualReais = garantiaAnualEuros * cotacaoEuro;
+            const garantiaMensal = garantiaTotalReais / 24; // Rateio em 24 meses (anos 2 e 3)
+            
+            // Campos são inputs disabled, usar .value
+            document.getElementById('garantiaAnualReais').value = formatCurrency(garantiaAnualReais);
+            document.getElementById('garantiaMensal').value = formatCurrency(garantiaMensal);
+            
+            // Atualizar campo de manutenção com valor da garantia
+            document.getElementById('custoManutencao').value = garantiaMensal.toFixed(2);
+            
+            calculate();
+        }
+        
+        // Calcular vida útil do tubo laser
+        function calcularVidaUtil() {
+            const horasMensais = parseFloat(document.getElementById('horasMensais').value) || 528;
+            const ocupacao = parseFloat(document.getElementById('ocupacao').value.replace('%', '')) || 0;
+            
+            const vidaUtilMaxima = 25000; // horas
+            const vidaUtilMeses = vidaUtilMaxima / horasMensais;
+            
+            // Vida real considerando ocupação
+            let vidaRealEstimada = 0;
+            if (ocupacao > 0) {
+                const horasReaisUsadas = horasMensais * (ocupacao / 100);
+                vidaRealEstimada = vidaUtilMaxima / horasReaisUsadas;
+            }
+            
+            document.getElementById('horasMensaisInfo').textContent = horasMensais + 'h/mês';
+            document.getElementById('vidaUtilMeses').textContent = vidaUtilMeses.toFixed(1) + ' meses';
+            document.getElementById('ocupacaoInfo').textContent = ocupacao.toFixed(1) + '%';
+            
+            if (vidaRealEstimada > 0) {
+                document.getElementById('vidaRealEstimada').textContent = vidaRealEstimada.toFixed(1) + ' meses';
+                
+                // Atualizar também nos campos de reserva
+                document.getElementById('vidaUtilParaReserva').textContent = vidaRealEstimada.toFixed(1);
+                
+                // Mudar cor baseado na vida útil
+                const elemento = document.getElementById('vidaRealEstimada');
+                if (vidaRealEstimada < 36) {
+                    elemento.style.color = '#d32f2f'; // Vermelho
+                } else if (vidaRealEstimada < 60) {
+                    elemento.style.color = '#f57c00'; // Laranja
+                } else {
+                    elemento.style.color = '#388e3c'; // Verde
+                }
+                
+                // Recalcular reserva mensal com vida útil atualizada
+                calcularSubstituicao();
+            } else {
+                document.getElementById('vidaRealEstimada').textContent = '-- meses';
+                document.getElementById('vidaUtilParaReserva').textContent = vidaUtilMeses.toFixed(1);
+            }
+        }
+        
+        // Calcular custo de substituição do tubo
+        function calcularSubstituicao() {
+            const custoTuboEuros = parseFloat(document.getElementById('custoTuboEuros').value) || 18000;
+            const impostoImportacao = parseFloat(document.getElementById('impostoImportacao').value) / 100 || 0.92;
+            const cotacaoEuro = parseFloat(document.getElementById('cotacaoEuroSubst').value) || 6.20;
+            
+            // Custo com impostos
+            const custoTotalEuros = custoTuboEuros * (1 + impostoImportacao);
+            const custoTotalReais = custoTotalEuros * cotacaoEuro;
+            
+            // Vida útil para cálculo da reserva
+            const vidaUtilTexto = document.getElementById('vidaRealEstimada').textContent;
+            let vidaUtilMeses = parseFloat(vidaUtilTexto);
+            
+            // Se não houver vida real calculada, usar vida teórica
+            if (isNaN(vidaUtilMeses) || vidaUtilMeses === 0) {
+                const horasMensais = parseFloat(document.getElementById('horasMensais').value) || 528;
+                vidaUtilMeses = 25000 / horasMensais;
+            }
+            
+            const reservaMensal = custoTotalReais / vidaUtilMeses;
+            
+            // Atualizar interface
+            document.getElementById('custoBaseEuros').textContent = '€' + formatNumber(custoTuboEuros, 0);
+            document.getElementById('custoTotalEuros').textContent = '€' + formatNumber(custoTotalEuros, 0);
+            document.getElementById('custoTotalReais').textContent = formatCurrency(custoTotalReais);
+            document.getElementById('reservaMensal').textContent = formatCurrency(reservaMensal) + '/mês';
+            document.getElementById('reservaMensalRecomendada').textContent = formatCurrency(reservaMensal);
+        }
+        
+        // Base de dados de materiais
+        const materialsDatabase = [
+            { codigo: '009233', descricao: 'FILME TQ-TRANSFER SOFT PU / BPU-01 PRETO', tipo: 'SOFT PU', cor: 'PRETO', largura: 0.50, vlrUnit: 35.00, totalIPI: 19.21 },
+            { codigo: '009560', descricao: 'FILME DE RECORTE TQ-TRANSFER SOFT PU / SL-02 BRANCO', tipo: 'SOFT PU', cor: 'BRANCO', largura: 0.51, vlrUnit: 62.80, totalIPI: 34.46 },
+            { codigo: '009236', descricao: 'FILME TQ-TRANSFER SOFT PU / BPU-05 PRATA', tipo: 'SOFT PU', cor: 'PRATA', largura: 0.50, vlrUnit: 37.40, totalIPI: 20.52 },
+            { codigo: '008314', descricao: 'FILME DE RECORTE TQ-TRANSFER SOFT PU/SL-04 AMARELO', tipo: 'SOFT PU', cor: 'AMARELO', largura: 0.51, vlrUnit: 62.80, totalIPI: 34.46 },
+            { codigo: '008317', descricao: 'FILME DE RECORTE TQ-TRANSFER SOFT PU/PT-16 ROSA-BEBÊ', tipo: 'SOFT PU', cor: 'ROSA-BEBÊ', largura: 0.51, vlrUnit: 62.80, totalIPI: 34.46 },
+            { codigo: '007727', descricao: 'FILME DE RECORTE TQ-TRANSFER SOFT PU / SL-08 VERDE-CLARO', tipo: 'SOFT PU', cor: 'VERDE-CLARO', largura: 0.51, vlrUnit: 62.80, totalIPI: 34.47 },
+            { codigo: '008719', descricao: 'FILME DE RECORTE TQ-TRANSFER HOLO/HL-18 PRATA-REFLEX', tipo: 'HOLO', cor: 'PRATA-REFLEX', largura: 0.50, vlrUnit: 59.00, totalIPI: 32.37 },
+            { codigo: '009520', descricao: 'FILME TQ-TRANSFER 3D-PUFF DEGRADÊ / B3K-05 AZUL/VERD/AMAR', tipo: '3D-PUFF', cor: 'DEGRADÊ', largura: 0.50, vlrUnit: 82.50, totalIPI: 45.27 },
+            { codigo: '009781', descricao: 'FILME TQ-TRANSFER FLOCADO / R-ZRF018-P CINZA', tipo: 'FLOCADO', cor: 'CINZA', largura: 0.50, vlrUnit: 48.40, totalIPI: 26.56 },
+            { codigo: '009265', descricao: 'FILME TQ-TRANSFER REFLETIVO / BRF-01 PRATA', tipo: 'REFLETIVO', cor: 'PRATA', largura: 0.50, vlrUnit: 45.00, totalIPI: 24.70 },
+            { codigo: '008735', descricao: 'FILME DE RECORTE REFLETIVO TQ-STARS STRETCH - PRATA AD', tipo: 'STRETCH', cor: 'PRATA', largura: 0.50, vlrUnit: 83.60, totalIPI: 45.87 },
+            { codigo: '008712', descricao: 'FILME DE RECORTE TQ-TRANSFER STRETCH EF-02 DOURADO', tipo: 'STRETCH', cor: 'DOURADO', largura: 0.50, vlrUnit: 64.90, totalIPI: 35.62 },
+            { codigo: '009517', descricao: 'FILME TQ-TRANSFER GLITTER / BGL-02 BRANCO', tipo: 'GLITTER', cor: 'BRANCO', largura: 0.50, vlrUnit: 53.35, totalIPI: 29.28 },
+            { codigo: '009258', descricao: 'FILME TQ-TRANSFER GLITTER / BGL-22 BRANCO TRANSLÚCIDO', tipo: 'GLITTER', cor: 'BRANCO TRANSLÚCIDO', largura: 0.50, vlrUnit: 53.35, totalIPI: 29.28 },
+            { codigo: '009234', descricao: 'FILME TQ-TRANSFER SOFT PU / BPU-02 BRANCO', tipo: 'SOFT PU', cor: 'BRANCO', largura: 0.45, vlrUnit: 62.04, totalIPI: 34.04 },
+            { codigo: '009242', descricao: 'FILME TQ-TRANSFER PU 3D-900 / B3D9-30 PRETO+PRETO', tipo: '3D-900', cor: 'PRETO+PRETO', largura: 0.45, vlrUnit: 62.04, totalIPI: 34.05 },
+            { codigo: '009244', descricao: 'FILME TQ-TRANSFER PU 3D-900 / B3D9-07 BRANCO', tipo: '3D-900', cor: 'BRANCO', largura: 0.45, vlrUnit: 62.04, totalIPI: 34.04 },
+            { codigo: '009245', descricao: 'FILME TQ-TRANSFER PU 3D-900 / B3D9-12 VERMELHO', tipo: '3D-900', cor: 'VERMELHO', largura: 0.45, vlrUnit: 76.45, totalIPI: 41.96 },
+            { codigo: '007730', descricao: 'FILME DE RECORTE TQ-TRANSFER PU PERFURADO / VH-01 BRANCO', tipo: 'SOFT PU', cor: 'BRANCO', largura: 0.51, vlrUnit: 50.00, totalIPI: 27.44 },
+            { codigo: '009272', descricao: 'MÁSCARA DE TRANSFERÊNCIA TQ-MASK BMT', tipo: 'MÁSCARA', cor: 'TRANSPARENTE', largura: 0.50, vlrUnit: 14.90, totalIPI: 8.17 },
+            { codigo: '009243', descricao: 'FILME TQ-TRANSFER PU 3D-900 / B3D9-05 PRETO+VERMELHO', tipo: '3D-900', cor: 'PRETO+VERMELHO', largura: 0.45, vlrUnit: 62.04, totalIPI: 62.04 },
+            { codigo: '009249', descricao: 'FILME TQ-TRANSFER PU 3D-900 / B3D9-34 PRATA REFLET+PRETO', tipo: '3D-900', cor: 'PRATA REFLET+PRETO', largura: 0.45, vlrUnit: 83.60, totalIPI: 83.60 },
+            { codigo: '009784', descricao: 'FILME TQ-TRANSFER 3D-900 / B3D9-36 PRETO REFLET+PRETO', tipo: '3D-900', cor: 'PRETO REFLET+PRETO', largura: 0.45, vlrUnit: 83.60, totalIPI: 83.60 }
+        ];
+
+        // Trocar abas
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.style.display = 'none';
+            });
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.style.background = '#2d3748';
+                btn.style.color = 'rgba(255,255,255,0.7)';
+            });
+            
+            document.getElementById(tabName).style.display = 'block';
+            event.target.classList.add('active');
+            event.target.style.background = '#667eea';
+            event.target.style.color = 'white';
+            
+            if (tabName === 'catalogo') {
+                renderMaterialsTable();
+            }
+        }
+
+        // Renderizar tabela de materiais
+        function renderMaterialsTable(filteredMaterials = null) {
+            const materials = filteredMaterials || materialsDatabase;
+            const tbody = document.getElementById('materialsTableBody');
+            
+            tbody.innerHTML = materials.map(m => `
+                <tr>
+                    <td class="highlight">${m.codigo}</td>
+                    <td>${m.descricao}</td>
+                    <td><span style="background: #e9d8fd; color: #553c9a; padding: 4px 12px; border-radius: 12px; font-size: 0.85em; font-weight: 600;">${m.tipo}</span></td>
+                    <td>${m.cor}</td>
+                    <td class="text-right">${m.largura.toFixed(2)} m</td>
+                    <td class="text-right">${formatCurrency(m.vlrUnit)}</td>
+                    <td class="text-right highlight" style="color: #38a169;">${formatCurrency(m.totalIPI)}</td>
+                    <td class="text-right">
+                        <button onclick="addMaterialToProduction('${m.codigo}')" style="background: #48bb78; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85em;">
+                            ➕ Usar
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('totalMaterials').textContent = materials.length;
+            
+            const avgPrice = materials.reduce((sum, m) => sum + m.vlrUnit, 0) / materials.length;
+            document.getElementById('avgPrice').textContent = formatCurrency(avgPrice);
+        }
+
+        // Filtrar materiais
+        function filterMaterials() {
+            const searchTerm = document.getElementById('searchMaterial').value.toLowerCase();
+            const tipoFilter = document.getElementById('filterTipo').value;
+            const larguraFilter = document.getElementById('filterLargura').value;
+            
+            let filtered = materialsDatabase;
+            
+            if (searchTerm) {
+                filtered = filtered.filter(m => 
+                    m.descricao.toLowerCase().includes(searchTerm) ||
+                    m.codigo.includes(searchTerm) ||
+                    m.cor.toLowerCase().includes(searchTerm)
+                );
+            }
+            
+            if (tipoFilter) {
+                filtered = filtered.filter(m => m.tipo === tipoFilter);
+            }
+            
+            if (larguraFilter) {
+                filtered = filtered.filter(m => m.largura === parseFloat(larguraFilter));
+            }
+            
+            renderMaterialsTable(filtered);
+        }
+
+        // Adicionar material à produção
+        function addMaterialToProduction(codigo) {
+            const material = materialsDatabase.find(m => m.codigo === codigo);
+            if (!material) return;
+            
+            // Mudar para aba análise
+            switchTab('analise');
+            document.querySelectorAll('.tab-btn')[0].click();
+            
+            // Criar novo item com material pré-selecionado
+            addItem('', '', '', material.tipo + ' ' + material.cor, codigo);
+            
+            // Scroll para o item adicionado
+            setTimeout(() => {
+                const items = document.querySelectorAll('.item-card');
+                if (items.length > 0) {
+                    items[items.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 100);
+        }
+
+        // Carregar cenários do localStorage
+        function loadScenariosFromStorage() {
+            const saved = localStorage.getItem('laserScenarios');
+            if (saved) {
+                scenarios = JSON.parse(saved);
+                
+                // Migração: remover custoMaterial de cenários antigos
+                let needsSave = false;
+                scenarios.forEach(scenario => {
+                    if (scenario.custoMaterial !== undefined) {
+                        delete scenario.custoMaterial;
+                        needsSave = true;
+                    }
+                });
+                
+                if (needsSave) {
+                    saveScenariosToStorage(); // Salvar versão migrada
+                }
+                
+                renderScenariosTable();
+            }
+        }
+
+        // Salvar cenários no localStorage
+        function saveScenariosToStorage() {
+            localStorage.setItem('laserScenarios', JSON.stringify(scenarios));
+        }
+
+        // Adicionar item
+        function addItem(width = '', height = '', quantity = '', name = '', materialId = '') {
+            itemCount++;
+            const container = document.getElementById('itemsContainer');
+            const itemCard = document.createElement('div');
+            itemCard.className = 'item-card';
+            itemCard.id = `item-${itemCount}`;
+            
+            // Gerar opções do dropdown de materiais
+            const materialsOptions = materialsDatabase.map(m => 
+                `<option value="${m.codigo}" ${materialId === m.codigo ? 'selected' : ''}>
+                    ${m.codigo} - ${m.tipo} ${m.cor} - ${formatCurrency(m.vlrUnit)}/m (L: ${m.largura}m)
+                </option>`
+            ).join('');
+            
+            itemCard.innerHTML = `
+                <button class="btn-remove" onclick="removeItem(${itemCount})">✕</button>
+                <div class="item-inputs">
+                    <div class="item-input">
+                        <label>Nome</label>
+                        <input type="text" class="item-name" value="${name || 'Item ' + itemCount}" onchange="calculate()">
+                    </div>
+                    <div class="item-input" style="grid-column: span 2;">
+                        <label>Material</label>
+                        <select class="item-material" onchange="updateMaterialInfo(${itemCount}); calculate();" style="width: 100%; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1em;">
+                            <option value="">-- Selecione o Material --</option>
+                            ${materialsOptions}
+                        </select>
+                    </div>
+                    <div class="item-input">
+                        <label>Custo Material (R$/m²)</label>
+                        <input type="text" class="item-custo-material" value="R$ 0,00" readonly style="background: #edf2f7; font-weight: 700;">
+                    </div>
+                    <div class="item-input">
+                        <label>Largura Peça (cm)</label>
+                        <input type="number" class="item-width" value="${width}" step="0.1" onchange="calculate()">
+                    </div>
+                    <div class="item-input">
+                        <label>Altura Peça (cm)</label>
+                        <input type="number" class="item-height" value="${height}" step="0.1" onchange="calculate()">
+                    </div>
+                    <div class="item-input">
+                        <label>Quantidade/Mês</label>
+                        <input type="number" class="item-quantity" value="${quantity}" step="1" onchange="calculate()">
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(itemCard);
+            
+            if (materialId) {
+                updateMaterialInfo(itemCount);
+            }
+            
+            calculate();
+        }
+
+        // Atualizar informações do material selecionado
+        function updateMaterialInfo(itemId) {
+            const item = document.getElementById(`item-${itemId}`);
+            if (!item) return;
+            
+            const materialSelect = item.querySelector('.item-material');
+            const custoMaterialInput = item.querySelector('.item-custo-material');
+            const materialCodigo = materialSelect.value;
+            
+            if (!materialCodigo) {
+                custoMaterialInput.value = 'R$ 0,00';
+                return;
+            }
+            
+            const material = materialsDatabase.find(m => m.codigo === materialCodigo);
+            if (material) {
+                // Converter R$/m para R$/m² baseado na largura do material
+                const custoM2 = material.vlrUnit / material.largura;
+                custoMaterialInput.value = formatCurrency(custoM2);
+            }
+        }
+
+        // Remover item
+        function removeItem(id) {
+            const item = document.getElementById(`item-${id}`);
+            if (item) {
+                item.remove();
+                calculate();
+            }
+        }
+
+        // Calcular
+        function calculate() {
+            const horasMensais = parseFloat(document.getElementById('horasMensais').value);
+            const eficiencia = parseFloat(document.getElementById('eficiencia').value) / 100;
+            const tempoBase = parseFloat(document.getElementById('tempoBase').value);
+            const fatorPerimetro = parseFloat(document.getElementById('fatorPerimetro').value);
+            // custoMaterial agora vem de cada material selecionado
+            const custoEnergia = parseFloat(document.getElementById('custoEnergia').value);
+            const numOperadores = parseFloat(document.getElementById('numOperadores').value);
+            const salarioOperador = parseFloat(document.getElementById('salarioOperador').value);
+            const markup = parseFloat(document.getElementById('markup').value);
+            
+            // Custos Adicionais
+            const custoManutencao = parseFloat(document.getElementById('custoManutencao').value) || 0;
+            const custoDepreciacao = parseFloat(document.getElementById('custoDepreciacao').value) || 0;
+            const custoAluguel = parseFloat(document.getElementById('custoAluguel').value) || 0;
+            const outrosCustos = parseFloat(document.getElementById('outrosCustos').value) || 0;
+            
+            // Regime tributário
+            const regime = document.getElementById('regimeTributario').value;
+            let aliquotaImpostos = 0;
+            let baseCalculo = 'lucro'; // padrão
+            
+            if (regime === 'presumido') {
+                aliquotaImpostos = 0.0665; // 6,65%
+                baseCalculo = 'faturamento';
+            } else if (regime === 'simples') {
+                aliquotaImpostos = 0.06; // 6%
+                baseCalculo = 'faturamento';
+            } else {
+                aliquotaImpostos = 0.34; // 34%
+                baseCalculo = 'lucro';
+            }
+            
+            const custosFixosMensais = custoManutencao + custoDepreciacao + custoAluguel + outrosCustos;
+            
+            const tempoUtilSegundos = horasMensais * 3600 * eficiencia;
+            document.getElementById('tempoUtil').value = formatNumber(tempoUtilSegundos, 0) + ' s';
+            
+            const folhaMensal = numOperadores * salarioOperador;
+            const custoMODHora = folhaMensal / horasMensais;
+            
+            // Adicionar custos fixos rateados por hora
+            const custosFixosHora = custosFixosMensais / horasMensais;
+            const custoHoraMaquina = custoEnergia + custoMODHora + custosFixosHora;
+            const custoSegundoMaquina = custoHoraMaquina / 3600;
+            
+            const itemCards = document.querySelectorAll('.item-card');
+            const resultsBody = document.getElementById('resultsBody');
+            resultsBody.innerHTML = '';
+            
+            let tempoTotalOcupado = 0;
+            let faturamentoTotal = 0;
+            let custoTotal = 0;
+            let pecasTotais = 0;
+            
+            itemCards.forEach(item => {
+                const nome = item.querySelector('.item-name').value;
+                const width = parseFloat(item.querySelector('.item-width').value) || 0;
+                const height = parseFloat(item.querySelector('.item-height').value) || 0;
+                const quantity = parseFloat(item.querySelector('.item-quantity').value) || 0;
+                const materialSelect = item.querySelector('.item-material');
+                const materialCodigo = materialSelect ? materialSelect.value : '';
+                
+                // Validação visual de material
+                if ((width > 0 || height > 0 || quantity > 0) && !materialCodigo) {
+                    item.style.border = '3px solid #f56565';
+                    item.style.background = '#fff5f5';
+                    if (!item.querySelector('.warning-material')) {
+                        const warning = document.createElement('div');
+                        warning.className = 'warning-material';
+                        warning.style.cssText = 'background: #feb2b2; color: #742a2a; padding: 10px; border-radius: 8px; margin-top: 10px; font-weight: 600;';
+                        warning.textContent = '⚠️ Selecione um material para incluir este item na análise';
+                        item.querySelector('.item-inputs').parentElement.appendChild(warning);
+                    }
+                    return;
+                } else {
+                    item.style.border = '2px solid #e2e8f0';
+                    item.style.background = '#f7fafc';
+                    const warning = item.querySelector('.warning-material');
+                    if (warning) warning.remove();
+                }
+                
+                if (width > 0 && height > 0 && quantity > 0 && materialCodigo) {
+                    // Buscar custo do material
+                    const material = materialsDatabase.find(m => m.codigo === materialCodigo);
+                    if (!material) return;
+                    
+                    const custoMaterialM2 = material.vlrUnit / material.largura;
+                    
+                    const area = width * height;
+                    const areaM2 = area / 10000;
+                    const perimetro = 2 * (width + height);
+                    const tempoPeca = tempoBase + (perimetro * fatorPerimetro);
+                    const tempoTotal = tempoPeca * quantity;
+                    
+                    const custoMaterialPeca = areaM2 * custoMaterialM2;
+                    const custoMaquinaPeca = tempoPeca * custoSegundoMaquina;
+                    const custoUnitario = custoMaterialPeca + custoMaquinaPeca;
+                    const precoUnitario = custoUnitario * markup;
+                    
+                    const faturamento = precoUnitario * quantity;
+                    const custoTotalItem = custoUnitario * quantity;
+                    const lucro = faturamento - custoTotalItem;
+                    
+                    const percCapacidade = (tempoTotal / tempoUtilSegundos) * 100;
+                    
+                    tempoTotalOcupado += tempoTotal;
+                    faturamentoTotal += faturamento;
+                    custoTotal += custoTotalItem;
+                    pecasTotais += quantity;
+                    
+                    const row = resultsBody.insertRow();
+                    row.innerHTML = `
+                        <td class="highlight">${nome}</td>
+                        <td>${material.tipo} ${material.cor}</td>
+                        <td>${width} × ${height} cm</td>
+                        <td class="text-right">${formatNumber(perimetro, 1)}</td>
+                        <td class="text-right">${formatNumber(tempoPeca, 2)}</td>
+                        <td class="text-right">${formatNumber(quantity, 0)}</td>
+                        <td class="text-right">${formatCurrency(custoUnitario)}</td>
+                        <td class="text-right">${formatCurrency(precoUnitario)}</td>
+                        <td class="text-right">${formatNumber(tempoTotal, 0)}</td>
+                        <td class="text-right">${formatCurrency(faturamento)}</td>
+                        <td class="text-right">${formatCurrency(custoTotalItem)}</td>
+                        <td class="text-right highlight" style="color: #38a169;">${formatCurrency(lucro)}</td>
+                        <td class="text-right">${formatNumber(percCapacidade, 1)}%</td>
+                    `;
+                }
+            });
+            
+            const ocupacao = (tempoTotalOcupado / tempoUtilSegundos) * 100;
+            const folga = 100 - ocupacao;
+            const lucroAntesImpostos = faturamentoTotal - custoTotal;
+            
+            // Cálculo de impostos baseado no regime
+            let impostos = 0;
+            if (baseCalculo === 'faturamento') {
+                // Simples Nacional ou Lucro Presumido - sobre faturamento
+                impostos = faturamentoTotal * aliquotaImpostos;
+            } else {
+                // Lucro Real - sobre lucro
+                impostos = lucroAntesImpostos > 0 ? lucroAntesImpostos * aliquotaImpostos : 0;
+            }
+            
+            const lucroLiquido = lucroAntesImpostos - impostos;
+            const margemLiquida = faturamentoTotal > 0 ? (lucroLiquido / faturamentoTotal) * 100 : 0;
+            
+            document.getElementById('ocupacao').value = formatNumber(ocupacao, 1) + '%';
+            document.getElementById('folga').value = formatNumber(folga, 1) + '%';
+            
+            // KPIs
+            document.getElementById('faturamentoTotal').textContent = formatCurrency(faturamentoTotal);
+            document.getElementById('custoTotalProducao').textContent = formatCurrency(custoTotal);
+            document.getElementById('custosFixos').textContent = formatCurrency(custosFixosMensais);
+            document.getElementById('impostos').textContent = formatCurrency(impostos);
+            document.getElementById('custoTotalProducao').textContent = formatCurrency(custoTotal);
+            document.getElementById('folhaMOD').textContent = formatCurrency(folhaMensal);
+            document.getElementById('folhaMODLabel').textContent = `Folha MOD (${numOperadores} ops):`;
+            document.getElementById('lucroLiquido').textContent = formatCurrency(lucroLiquido);
+            document.getElementById('margemLiquida').textContent = formatNumber(margemLiquida, 1) + '%';
+            
+            // Atualizar breakdown de custos
+            document.getElementById('infoEnergia').textContent = formatNumber(custoEnergia, 2);
+            document.getElementById('infoFolha').textContent = formatNumber(folhaMensal, 2);
+            document.getElementById('infoManutencao').textContent = formatNumber(custoManutencao, 2);
+            document.getElementById('infoDepreciacao').textContent = formatNumber(custoDepreciacao, 2);
+            document.getElementById('infoAluguel').textContent = formatNumber(custoAluguel, 2);
+            document.getElementById('infoOutros').textContent = formatNumber(outrosCustos, 2);
+            document.getElementById('infoCustoHora').textContent = formatNumber(custoHoraMaquina, 2);
+            document.getElementById('infoCustoSegundo').textContent = formatNumber(custoSegundoMaquina, 5);
+            
+            document.getElementById('pecasTotais').textContent = formatNumber(pecasTotais, 0);
+            document.getElementById('faturamentoHora').textContent = formatCurrency(faturamentoTotal / horasMensais);
+            document.getElementById('lucroHora').textContent = formatCurrency(lucroLiquido / horasMensais);
+            document.getElementById('ticketMedio').textContent = pecasTotais > 0 ? formatCurrency(faturamentoTotal / pecasTotais) : 'R$ 0';
+            
+            document.getElementById('custoHoraMaquina').textContent = formatCurrency(custoHoraMaquina);
+            const roiHorario = custoHoraMaquina > 0 ? ((faturamentoTotal / horasMensais) / custoHoraMaquina - 1) * 100 : 0;
+            document.getElementById('roiHorario').textContent = formatNumber(roiHorario, 1) + '%';
+            document.getElementById('pontoEquilibrio').textContent = formatCurrency(custoTotal);
+            document.getElementById('horasOcupadas').textContent = formatNumber(tempoTotalOcupado / 3600, 1) + 'h';
+            
+            // Alertas
+            const alertContainer = document.getElementById('alertContainer');
+            alertContainer.innerHTML = '';
+            
+            let alertClass = '';
+            let alertMessage = '';
+            let statusOperacional = '';
+            
+            if (ocupacao <= 70) {
+                alertClass = 'alert-success';
+                alertMessage = `🟢 VIÁVEL - Operação com folga saudável de ${formatNumber(folga, 1)}%. Capacidade disponível para crescimento.`;
+                statusOperacional = 'Operação sustentável';
+            } else if (ocupacao <= 90) {
+                alertClass = 'alert-warning';
+                alertMessage = `🟠 ATENÇÃO - Capacidade no limite com apenas ${formatNumber(folga, 1)}% de folga. Recomenda-se planejar expansão.`;
+                statusOperacional = 'Capacidade no limite';
+            } else if (ocupacao <= 100) {
+                alertClass = 'alert-danger';
+                alertMessage = `🔴 CRÍTICO - Capacidade saturada (${formatNumber(ocupacao, 1)}%). Folga mínima de ${formatNumber(folga, 1)}%. Expansão urgente necessária.`;
+                statusOperacional = 'Capacidade saturada';
+            } else {
+                alertClass = 'alert-danger';
+                alertMessage = `⛔ INVIÁVEL - Demanda excede capacidade em ${formatNumber(ocupacao - 100, 1)}%. Operação impossível sem expansão imediata.`;
+                statusOperacional = 'Demanda não atendível';
+            }
+            
+            const alert = document.createElement('div');
+            alert.className = `alert ${alertClass}`;
+            alert.textContent = alertMessage;
+            alertContainer.appendChild(alert);
+            
+            // Conclusões técnicas
+            const conclusao = document.createElement('div');
+            conclusao.className = 'alert alert-success';
+            conclusao.style.background = '#edf2f7';
+            conclusao.style.color = '#2d3748';
+            conclusao.style.border = '2px solid #cbd5e0';
+            
+            let conclusaoText = `📊 CONCLUSÃO TÉCNICA: ${statusOperacional}. `;
+            conclusaoText += `Faturamento mensal de ${formatCurrency(faturamentoTotal)} com margem líquida de ${formatNumber(margemLiquida, 1)}%. `;
+            conclusaoText += `Produção de ${formatNumber(pecasTotais, 0)} peças gerando ${formatCurrency(lucroHora)} de lucro por hora operacional. `;
+            conclusaoText += `Estrutura de ${numOperadores} operadores com folha de ${formatCurrency(folhaMensal)}. `;
+            
+            if (ocupacao <= 70) {
+                conclusaoText += `Recomenda-se manter operação atual e explorar oportunidades de expansão comercial.`;
+            } else if (ocupacao <= 90) {
+                conclusaoText += `Recomenda-se iniciar planejamento de expansão de capacidade.`;
+            } else {
+                conclusaoText += `Ação imediata necessária: expandir turnos ou adquirir equipamento adicional.`;
+            }
+            
+            conclusao.textContent = conclusaoText;
+            alertContainer.appendChild(conclusao);
+            
+            // Calcular vida útil do tubo laser
+            calcularVidaUtil();
+        }
+
+        // Salvar cenário
+        function saveScenario() {
+            const name = document.getElementById('scenarioName').value.trim() || `Cenário ${scenarios.length + 1}`;
+            
+            const scenario = {
+                id: Date.now(),
+                name: name,
+                date: new Date().toLocaleString('pt-BR'),
+                horasMensais: parseFloat(document.getElementById('horasMensais').value),
+                eficiencia: parseFloat(document.getElementById('eficiencia').value),
+                tempoBase: parseFloat(document.getElementById('tempoBase').value),
+                fatorPerimetro: parseFloat(document.getElementById('fatorPerimetro').value),
+                custoEnergia: parseFloat(document.getElementById('custoEnergia').value),
+                numOperadores: parseFloat(document.getElementById('numOperadores').value),
+                salarioOperador: parseFloat(document.getElementById('salarioOperador').value),
+                markup: parseFloat(document.getElementById('markup').value),
+                custoManutencao: parseFloat(document.getElementById('custoManutencao').value) || 0,
+                custoDepreciacao: parseFloat(document.getElementById('custoDepreciacao').value) || 0,
+                custoAluguel: parseFloat(document.getElementById('custoAluguel').value) || 0,
+                outrosCustos: parseFloat(document.getElementById('outrosCustos').value) || 0,
+                regimeTributario: document.getElementById("regimeTributario").value,
+                garantiaAnualEuros: parseFloat(document.getElementById("garantiaAnualEuros").value) || 6000,
+                cotacaoEuro: parseFloat(document.getElementById("cotacaoEuro").value) || 6.20,
+                items: [],
+                results: {
+                    ocupacao: parseFloat(document.getElementById('ocupacao').value.replace('%', '')),
+                    folga: parseFloat(document.getElementById('folga').value.replace('%', '')),
+                    faturamentoTotal: document.getElementById('faturamentoTotal').textContent,
+                    lucroTotal: document.getElementById('lucroLiquido').textContent,
+                    margemLiquida: document.getElementById('margemLiquida').textContent,
+                    pecasTotais: document.getElementById('pecasTotais').textContent,
+                    custosFixos: document.getElementById('custosFixos').textContent,
+                    impostos: document.getElementById('impostos').textContent
+                }
+            };
+            
+            const itemCards = document.querySelectorAll('.item-card');
+            itemCards.forEach(item => {
+                const itemData = {
+                    name: item.querySelector('.item-name').value,
+                    width: parseFloat(item.querySelector('.item-width').value) || 0,
+                    height: parseFloat(item.querySelector('.item-height').value) || 0,
+                    quantity: parseFloat(item.querySelector('.item-quantity').value) || 0,
+                    material: item.querySelector('.item-material') ? item.querySelector('.item-material').value : ''
+                };
+                if (itemData.width > 0 && itemData.height > 0) {
+                    scenario.items.push(itemData);
+                }
+            });
+            
+            scenarios.push(scenario);
+            saveScenariosToStorage();
+            renderScenariosTable();
+            
+            document.getElementById('scenarioName').value = '';
+            alert('✅ Cenário salvo com sucesso!');
+        }
+
+        // Carregar cenário
+        function loadScenario(id) {
+            console.log('Carregando cenário ID:', id);
+            
+            const scenario = scenarios.find(s => s.id === id);
+            
+            if (!scenario) {
+                alert('❌ Cenário não encontrado! ID: ' + id);
+                console.error('Cenários disponíveis:', scenarios);
+                return;
+            }
+            
+            console.log('Cenário encontrado:', scenario.name);
+            
+            try {
+                // Campos básicos
+                document.getElementById('horasMensais').value = scenario.horasMensais || 528;
+                document.getElementById('eficiencia').value = scenario.eficiencia || 85;
+                document.getElementById('tempoBase').value = scenario.tempoBase || 0.3;
+                document.getElementById('fatorPerimetro').value = scenario.fatorPerimetro || 0.108;
+                document.getElementById('custoEnergia').value = scenario.custoEnergia || 5.6;
+                document.getElementById('numOperadores').value = scenario.numOperadores || 9;
+                document.getElementById('salarioOperador').value = scenario.salarioOperador || 3000;
+                document.getElementById('markup').value = scenario.markup || 3;
+                
+                // Custos Adicionais
+                document.getElementById('custoManutencao').value = scenario.custoManutencao || 0;
+                document.getElementById('custoDepreciacao').value = scenario.custoDepreciacao || 3500;
+                document.getElementById('custoAluguel').value = scenario.custoAluguel || 6000;
+                document.getElementById('outrosCustos').value = scenario.outrosCustos || 1500;
+                
+                // Regime Tributário
+                document.getElementById('regimeTributario').value = scenario.regimeTributario || 'real';
+                
+                // Garantia Estendida
+                document.getElementById('garantiaAnualEuros').value = scenario.garantiaAnualEuros || 6000;
+                document.getElementById('cotacaoEuro').value = scenario.cotacaoEuro || 6.20;
+                
+                console.log('Campos carregados. Recalculando...');
+                
+                // Recalcular
+                calcularImpostos();
+                calcularGarantia();
+                
+                // Limpar itens
+                document.getElementById('itemsContainer').innerHTML = '';
+                itemCount = 0;
+                
+                // Recriar itens
+                if (scenario.items && scenario.items.length > 0) {
+                    console.log('Recriando', scenario.items.length, 'itens');
+                    scenario.items.forEach(item => {
+                        addItem(item.width, item.height, item.quantity, item.name, item.material || '');
+                    });
+                }
+                
+                // Calculate final
+                calculate();
+                
+                alert(`✅ Cenário "${scenario.name}" carregado!`);
+                console.log('✅ Carregamento concluído');
+                
+            } catch (error) {
+                console.error('❌ ERRO:', error);
+                alert('❌ Erro: ' + error.message + '\n\nAbra o console (F12) para detalhes');
+            }
+        }
+
+        // Deletar cenário
+        function deleteScenario(id) {
+            if (!confirm('Tem certeza que deseja excluir este cenário?')) return;
+            
+            scenarios = scenarios.filter(s => s.id !== id);
+            saveScenariosToStorage();
+            renderScenariosTable();
+            alert('✅ Cenário excluído com sucesso!');
+        }
+
+        // Renderizar tabela de cenários
+        function renderScenariosTable() {
+            const tbody = document.getElementById('scenariosTableBody');
+            
+            if (scenarios.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" style="text-align: center; padding: 30px; color: #718096;">
+                            Nenhum cenário salvo ainda. Use o botão "💾 Salvar Cenário Atual" acima.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = scenarios.map(s => {
+                let status = '';
+                if (s.results.ocupacao <= 70) status = 'Viável';
+                else if (s.results.ocupacao <= 90) status = 'Atenção';
+                else status = 'Crítico';
+                
+                return `
+                    <tr>
+                        <td><strong>${s.name}</strong></td>
+                        <td>${s.date}</td>
+                        <td>${s.results.ocupacao.toFixed(1)}%</td>
+                        <td>${status}</td>
+                        <td>${s.results.faturamentoTotal}</td>
+                        <td>${s.results.lucroTotal}</td>
+                        <td>${s.results.margemLiquida}</td>
+                        <td>${s.results.pecasTotais}</td>
+                        <td>${s.numOperadores}</td>
+                        <td>
+                            <button class="btn-load-scenario" onclick="loadScenario(${s.id})">📂 Carregar</button>
+                            <button class="btn-delete-scenario" onclick="deleteScenario(${s.id})">🗑️</button>
+                            <button class="btn-export-pdf" onclick="exportScenarioPDF(${s.id})">📄 PDF</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Exportar cenários para CSV
+        function exportScenarios() {
+            if (scenarios.length === 0) {
+                alert('Nenhum cenário para exportar.');
+                return;
+            }
+            
+            let csv = 'Nome,Data,Ocupação %,Folga %,Faturamento,Lucro,Margem %,Peças/mês,Operadores,Salário/Op,Horas/mês,Eficiência %,Markup\n';
+            
+            scenarios.forEach(s => {
+                csv += `"${s.name}","${s.date}",${s.results.ocupacao.toFixed(1)},${s.results.folga.toFixed(1)},"${s.results.faturamentoTotal}","${s.results.lucroTotal}","${s.results.margemLiquida}","${s.results.pecasTotais}",${s.numOperadores},${s.salarioOperador},${s.horasMensais},${s.eficiencia},${s.markup}\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `cenarios_laser_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Exportar cenários para XLSX
+        function exportScenariosXLSX() {
+            if (scenarios.length === 0) {
+                alert('Nenhum cenário para exportar.');
+                return;
+            }
+            
+            const wb = XLSX.utils.book_new();
+            
+            // ABA 1: RESUMO DOS CENÁRIOS
+            const resumoData = [
+                ['RESUMO DOS CENÁRIOS - INFINITY 3050'],
+                [''],
+                ['Nome', 'Data', 'Ocupação %', 'Folga %', 'Status', 'Faturamento', 'Lucro', 'Margem %', 'Peças/mês', 'Operadores']
+            ];
+            
+            scenarios.forEach(s => {
+                let status = '';
+                if (s.results.ocupacao <= 70) status = 'VIÁVEL';
+                else if (s.results.ocupacao <= 90) status = 'ATENÇÃO';
+                else status = 'CRÍTICO';
+                
+                resumoData.push([
+                    s.name,
+                    s.date,
+                    s.results.ocupacao.toFixed(1),
+                    s.results.folga.toFixed(1),
+                    status,
+                    s.results.faturamentoTotal,
+                    s.results.lucroTotal,
+                    s.results.margemLiquida,
+                    s.results.pecasTotais,
+                    s.numOperadores
+                ]);
+            });
+            
+            const wsResumo = XLSX.utils.aoa_to_sheet(resumoData);
+            XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo');
+            
+            // ABA 2: DETALHAMENTO DE CADA CENÁRIO
+            scenarios.forEach((scenario, index) => {
+                const detalhes = [
+                    [`CENÁRIO: ${scenario.name}`],
+                    [`Data: ${scenario.date}`],
+                    [''],
+                    ['PARÂMETROS OPERACIONAIS'],
+                    ['Horas/Mês', scenario.horasMensais],
+                    ['Eficiência %', scenario.eficiencia],
+                    ['Tempo Base (s)', scenario.tempoBase],
+                    ['Fator Perímetro (s/cm)', scenario.fatorPerimetro],
+                    [''],
+                    ['PARÂMETROS FINANCEIROS'],
+                    ['Custo Energia (R$/h)', scenario.custoEnergia],
+                    ['Operadores', scenario.numOperadores],
+                    ['Salário/Op', scenario.salarioOperador],
+                    ['Markup', scenario.markup],
+                    [''],
+                    ['ITENS DE PRODUÇÃO'],
+                    ['Item', 'Material', 'Largura (cm)', 'Altura (cm)', 'Qtd/Mês', 'Perímetro (cm)', 'Tempo/Peça (s)', 'Custo Unit.', 'Preço Unit.', 'Faturamento', 'Lucro']
+                ];
+                
+                const folha = scenario.numOperadores * scenario.salarioOperador;
+                
+                scenario.items.forEach(item => {
+                    const perimetro = 2 * (item.width + item.height);
+                    const tempoPeca = scenario.tempoBase + (perimetro * scenario.fatorPerimetro);
+                    const area = item.width * item.height;
+                    const areaM2 = area / 10000;
+                    
+                    const material = materialsDatabase.find(m => m.codigo === item.material);
+                    let custoMaterialPeca = 0;
+                    let materialNome = 'N/A';
+                    
+                    if (material) {
+                        const custoMaterialM2 = material.vlrUnit / material.largura;
+                        custoMaterialPeca = areaM2 * custoMaterialM2;
+                        materialNome = `${material.tipo} ${material.cor}`;
+                    }
+                    
+                    const custoSegundoMaquina = ((scenario.custoEnergia + (folha / scenario.horasMensais)) / 3600);
+                    const custoMaquinaPeca = tempoPeca * custoSegundoMaquina;
+                    const custoUnitario = custoMaterialPeca + custoMaquinaPeca;
+                    const precoUnitario = custoUnitario * scenario.markup;
+                    const faturamento = precoUnitario * item.quantity;
+                    const lucro = faturamento - (custoUnitario * item.quantity);
+                    
+                    detalhes.push([
+                        item.name,
+                        materialNome,
+                        item.width,
+                        item.height,
+                        item.quantity,
+                        perimetro.toFixed(1),
+                        tempoPeca.toFixed(2),
+                        custoUnitario.toFixed(2),
+                        precoUnitario.toFixed(2),
+                        faturamento.toFixed(2),
+                        lucro.toFixed(2)
+                    ]);
+                });
+                
+                detalhes.push(['']);
+                detalhes.push(['RESULTADOS']);
+                detalhes.push(['Ocupação %', scenario.results.ocupacao.toFixed(1)]);
+                detalhes.push(['Folga %', scenario.results.folga.toFixed(1)]);
+                detalhes.push(['Faturamento Total', scenario.results.faturamentoTotal]);
+                detalhes.push(['Lucro Total', scenario.results.lucroTotal]);
+                detalhes.push(['Margem %', scenario.results.margemLiquida]);
+                
+                const wsDetalhes = XLSX.utils.aoa_to_sheet(detalhes);
+                const sheetName = `C${index + 1}_${scenario.name.substring(0, 20)}`.replace(/[^\w]/g, '_');
+                XLSX.utils.book_append_sheet(wb, wsDetalhes, sheetName);
+            });
+            
+            // Salvar arquivo
+            const fileName = `Cenarios_INFINITY3050_${new Date().toISOString().split('T')[0]}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+        }
+
+        // Exportar cenário individual para PDF
+        function exportScenarioPDF(id) {
+            const scenario = scenarios.find(s => s.id === id);
+            if (!scenario) return;
+            
+            generatePDFReport(scenario);
+        }
+
+        // Exportar cenário atual para PDF
+        function exportCurrentScenarioPDF() {
+            const scenarioName = document.getElementById('scenarioName').value.trim() || 'Cenário Atual';
+            
+            const currentScenario = {
+                name: scenarioName,
+                date: new Date().toLocaleString('pt-BR'),
+                horasMensais: parseFloat(document.getElementById('horasMensais').value),
+                eficiencia: parseFloat(document.getElementById('eficiencia').value),
+                tempoBase: parseFloat(document.getElementById('tempoBase').value),
+                fatorPerimetro: parseFloat(document.getElementById('fatorPerimetro').value),
+                custoEnergia: parseFloat(document.getElementById('custoEnergia').value),
+                numOperadores: parseFloat(document.getElementById('numOperadores').value),
+                salarioOperador: parseFloat(document.getElementById('salarioOperador').value),
+                markup: parseFloat(document.getElementById('markup').value),
+                custoManutencao: parseFloat(document.getElementById('custoManutencao').value) || 0,
+                custoDepreciacao: parseFloat(document.getElementById('custoDepreciacao').value) || 0,
+                custoAluguel: parseFloat(document.getElementById('custoAluguel').value) || 0,
+                outrosCustos: parseFloat(document.getElementById('outrosCustos').value) || 0,
+                regimeTributario: document.getElementById("regimeTributario").value,
+                garantiaAnualEuros: parseFloat(document.getElementById("garantiaAnualEuros").value) || 6000,
+                cotacaoEuro: parseFloat(document.getElementById("cotacaoEuro").value) || 6.20,
+                items: [],
+                results: {
+                    ocupacao: parseFloat(document.getElementById('ocupacao').value.replace('%', '')),
+                    folga: parseFloat(document.getElementById('folga').value.replace('%', '')),
+                    faturamentoTotal: document.getElementById('faturamentoTotal').textContent,
+                    lucroTotal: document.getElementById('lucroLiquido').textContent,
+                    margemLiquida: document.getElementById('margemLiquida').textContent,
+                    pecasTotais: document.getElementById('pecasTotais').textContent
+                }
+            };
+            
+            const itemCards = document.querySelectorAll('.item-card');
+            itemCards.forEach(item => {
+                const itemData = {
+                    name: item.querySelector('.item-name').value,
+                    width: parseFloat(item.querySelector('.item-width').value) || 0,
+                    height: parseFloat(item.querySelector('.item-height').value) || 0,
+                    quantity: parseFloat(item.querySelector('.item-quantity').value) || 0,
+                    material: item.querySelector('.item-material') ? item.querySelector('.item-material').value : ''
+                };
+                if (itemData.width > 0 && itemData.height > 0) {
+                    currentScenario.items.push(itemData);
+                }
+            });
+            
+            generatePDFReport(currentScenario);
+        }
+
+        // Função principal para gerar PDF formatado
+        function generatePDFReport(scenario) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const margin = 20; // Margem aumentada para melhor centralização
+            const contentWidth = pageWidth - (2 * margin); // Largura útil do conteúdo
+            let yPos = 20;
+            
+            // Cabeçalho com cinza grafite
+            doc.setFillColor(74, 74, 74);
+            doc.rect(0, 0, pageWidth, 35, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            doc.setFont(undefined, 'bold');
+            doc.text('ANÁLISE DEMANDA vs CAPACIDADE', pageWidth / 2, 13, { align: 'center' });
+            
+            doc.setFontSize(16);
+            doc.text('INFINITY 3050', pageWidth / 2, 22, { align: 'center' });
+            
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'normal');
+            doc.text(scenario.name, pageWidth / 2, 30, { align: 'center' });
+            
+            yPos = 45;
+            
+            doc.setTextColor(100, 100, 100);
+            doc.setFontSize(9);
+            doc.text(`Gerado em: ${scenario.date}`, pageWidth / 2, yPos, { align: 'center' });
+            yPos += 15;
+            
+            // Cards de Resumo
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text('RESUMO EXECUTIVO', margin, yPos);
+            yPos += 10;
+            
+            const ocupacao = scenario.results.ocupacao;
+            const folha = scenario.numOperadores * scenario.salarioOperador;
+            
+            let statusText = '';
+            let statusColor = [74, 74, 74]; // Cinza grafite como padrão
+            
+            if (ocupacao <= 70) {
+                statusText = 'VIÁVEL';
+                statusColor = [74, 74, 74];
+            } else if (ocupacao <= 90) {
+                statusText = 'ATENÇÃO';
+                statusColor = [107, 107, 107];
+            } else {
+                statusText = 'CRÍTICO';
+                statusColor = [44, 44, 44];
+            }
+            
+            const cardWidth = (contentWidth - 10) / 3; // Divide em 3 colunas com gap
+            const cardHeight = 22;
+            const cardGap = 5;
+            const cardsPerRow = 3;
+            
+            const cards = [
+                { title: 'OCUPAÇÃO', value: `${ocupacao.toFixed(1)}%`, color: statusColor },
+                { title: 'FOLGA', value: `${scenario.results.folga.toFixed(1)}%`, color: [107, 107, 107] },
+                { title: 'STATUS', value: statusText, color: statusColor },
+                { title: 'FATURAMENTO', value: scenario.results.faturamentoTotal, color: [74, 74, 74] },
+                { title: 'LUCRO', value: scenario.results.lucroTotal, color: [74, 74, 74] },
+                { title: 'MARGEM', value: scenario.results.margemLiquida, color: [107, 107, 107] }
+            ];
+            
+            cards.forEach((card, index) => {
+                const row = Math.floor(index / cardsPerRow);
+                const col = index % cardsPerRow;
+                const x = margin + col * (cardWidth + cardGap);
+                const y = yPos + row * (cardHeight + cardGap);
+                
+                // Fundo cinza claro
+                doc.setFillColor(249, 249, 249);
+                doc.roundedRect(x, y, cardWidth, cardHeight, 2, 2, 'F');
+                
+                // Borda cinza
+                doc.setDrawColor(...card.color);
+                doc.setLineWidth(0.5);
+                doc.roundedRect(x, y, cardWidth, cardHeight, 2, 2, 'S');
+                
+                // Título
+                doc.setTextColor(107, 107, 107);
+                doc.setFontSize(7);
+                doc.setFont(undefined, 'bold');
+                doc.text(card.title, x + cardWidth / 2, y + 7, { align: 'center' });
+                
+                // Valor
+                doc.setTextColor(...card.color);
+                doc.setFontSize(13);
+                doc.setFont(undefined, 'bold');
+                doc.text(card.value, x + cardWidth / 2, y + 16, { align: 'center' });
+            });
+            
+            yPos += (cardHeight + cardGap) * 2 + 12;
+            
+            // Tabela de Itens
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text('ANÁLISE DETALHADA POR ITEM', margin, yPos);
+            yPos += 5;
+            
+            const tableData = [];
+            let totalQtd = 0;
+            let totalTempo = 0;
+            let totalFaturamento = 0;
+            let totalCusto = 0;
+            let totalLucro = 0;
+            
+            scenario.items.forEach(item => {
+                const perimetro = 2 * (item.width + item.height);
+                const tempoPeca = scenario.tempoBase + (perimetro * scenario.fatorPerimetro);
+                const tempoTotal = tempoPeca * item.quantity;
+                const area = item.width * item.height;
+                const areaM2 = area / 10000;
+                
+                // Buscar material
+                const material = materialsDatabase.find(m => m.codigo === item.material);
+                let custoMaterialPeca = 0;
+                let materialNome = 'N/A';
+                
+                if (material) {
+                    const custoMaterialM2 = material.vlrUnit / material.largura;
+                    custoMaterialPeca = areaM2 * custoMaterialM2;
+                    materialNome = `${material.tipo} ${material.cor}`;
+                }
+                
+                const custoSegundoMaquina = ((scenario.custoEnergia + (folha / scenario.horasMensais)) / 3600);
+                const custoMaquinaPeca = tempoPeca * custoSegundoMaquina;
+                const custoUnitario = custoMaterialPeca + custoMaquinaPeca;
+                const precoUnitario = custoUnitario * scenario.markup;
+                
+                const faturamento = precoUnitario * item.quantity;
+                const custoTotal = custoUnitario * item.quantity;
+                const lucro = faturamento - custoTotal;
+                
+                totalQtd += item.quantity;
+                totalTempo += tempoTotal;
+                totalFaturamento += faturamento;
+                totalCusto += custoTotal;
+                totalLucro += lucro;
+                
+                tableData.push([
+                    item.name,
+                    materialNome,
+                    `${item.width} × ${item.height}`,
+                    formatNumber(perimetro, 1),
+                    formatNumber(tempoPeca, 2),
+                    formatNumber(item.quantity, 0),
+                    formatCurrency(custoUnitario),
+                    formatCurrency(precoUnitario),
+                    formatCurrency(faturamento),
+                    formatCurrency(lucro)
+                ]);
+            });
+            
+            tableData.push([
+                'TOTAIS',
+                '—',
+                '—',
+                '—',
+                '—',
+                formatNumber(totalQtd, 0),
+                '—',
+                '—',
+                formatCurrency(totalFaturamento),
+                formatCurrency(totalLucro)
+            ]);
+            
+            doc.autoTable({
+                startY: yPos,
+                head: [['Item', 'Material', 'Dim.', 'Perím.\n(cm)', 'Tempo\n(s)', 'Qtd/Mês', 'Custo\nUnit.', 'Preço\nUnit.', 'Faturamento', 'Lucro']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: {
+                    fillColor: [74, 74, 74],
+                    textColor: [255, 255, 255],
+                    fontStyle: 'bold',
+                    fontSize: 7,
+                    halign: 'center',
+                    valign: 'middle',
+                    cellPadding: 3
+                },
+                bodyStyles: {
+                    fontSize: 7.5,
+                    cellPadding: 2.5,
+                    lineColor: [224, 224, 224],
+                    lineWidth: 0.1
+                },
+                columnStyles: {
+                    0: { cellWidth: 24, fontStyle: 'bold', fontSize: 7.5 }, // Item
+                    1: { cellWidth: 20, halign: 'center', fontSize: 7.5 }, // Material
+                    2: { cellWidth: 18, halign: 'center', fontSize: 7.5 }, // Dimensões
+                    3: { cellWidth: 13, halign: 'center', fontSize: 7.5 }, // Perímetro
+                    4: { cellWidth: 13, halign: 'center', fontSize: 7.5 }, // Tempo/Peça
+                    5: { cellWidth: 15, halign: 'right', fontSize: 7.5 }, // Qtd/Mês
+                    6: { cellWidth: 14, halign: 'right', fontSize: 7.5 }, // Custo Unit.
+                    7: { cellWidth: 14, halign: 'right', fontSize: 7.5 }, // Preço Unit.
+                    8: { cellWidth: 19, halign: 'right', fillColor: [245, 245, 245], fontSize: 7.5 }, // Faturamento
+                    9: { cellWidth: 19, halign: 'right', fillColor: [245, 245, 245], textColor: [74, 74, 74], fontStyle: 'bold', fontSize: 7.5 } // Lucro
+                },
+                didParseCell: function(data) {
+                    if (data.row.index === tableData.length - 1) {
+                        data.cell.styles.fillColor = [224, 224, 224];
+                        data.cell.styles.fontStyle = 'bold';
+                        data.cell.styles.textColor = [44, 44, 44];
+                    }
+                },
+                margin: { left: margin, right: margin, top: 10, bottom: 10 },
+                tableWidth: 'auto' // Ajusta automaticamente ao espaço disponível
+            });
+            
+            yPos = doc.lastAutoTable.finalY + 10;
+            
+            // Parâmetros Operacionais
+            if (yPos > pageHeight - 80) {
+                doc.addPage();
+                yPos = 20;
+            }
+            
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.setTextColor(0, 0, 0);
+            doc.text('PARÂMETROS OPERACIONAIS E FINANCEIROS', margin, yPos);
+            yPos += 8;
+            
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+            
+            const params = [
+                ['CAPACIDADE', ''],
+                [`  Horas Mensais: ${scenario.horasMensais}h`, `  Eficiência: ${scenario.eficiencia}%`],
+                [`  Tempo Base: ${scenario.tempoBase}s`, `  Fator Perímetro: ${scenario.fatorPerimetro} s/cm`],
+                ['CUSTOS OPERACIONAIS', ''],
+                [`  Energia: R$ ${scenario.custoEnergia.toFixed(2)}/h`, `  Operadores: ${scenario.numOperadores}`],
+                [`  Salário: R$ ${scenario.salarioOperador.toFixed(2)}/op`, `  Folha Mensal: R$ ${folha.toFixed(2)}`],
+                ['CUSTOS ADICIONAIS', ''],
+                [`  Manutenção: R$ ${(scenario.custoManutencao || 0).toFixed(2)}/mês`, `  Depreciação: R$ ${(scenario.custoDepreciacao || 0).toFixed(2)}/mês`],
+                [`  Aluguel: R$ ${(scenario.custoAluguel || 0).toFixed(2)}/mês`, `  Outros Fixos: R$ ${(scenario.outrosCustos || 0).toFixed(2)}/mês`],
+                ['COMERCIAL', ''],
+                [`  Markup: ${scenario.markup.toFixed(1)}x`, `  Impostos Lucro: ${(scenario.aliquotaImpostos || 0).toFixed(1)}%`]
+            ];
+            
+            params.forEach(param => {
+                if (param[0].includes(':')) {
+                    doc.text(param[0], margin + 5, yPos);
+                    if (param[1]) {
+                        doc.text(param[1], margin + (contentWidth / 2) + 5, yPos);
+                    }
+                    yPos += 5;
+                } else {
+                    doc.setFont(undefined, 'bold');
+                    doc.setTextColor(74, 74, 74); // Cinza grafite
+                    doc.text(param[0], margin, yPos);
+                    doc.setFont(undefined, 'normal');
+                    doc.setTextColor(0, 0, 0);
+                    yPos += 6;
+                }
+            });
+            
+            // NOVA PÁGINA: PREMISSAS DO CÁLCULO
+            doc.addPage();
+            yPos = 20;
+            
+            doc.setFillColor(74, 74, 74);
+            doc.rect(0, 0, pageWidth, 30, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.setFont(undefined, 'bold');
+            doc.text('PREMISSAS DO CÁLCULO DE CUSTO', pageWidth / 2, 12, { align: 'center' });
+            
+            doc.setFontSize(11);
+            doc.text('INFINITY 3050 - Análise Completa', pageWidth / 2, 22, { align: 'center' });
+            
+            yPos = 42;
+            
+            // Seção 1: Custo do Material
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.text('1. CUSTO DO MATERIAL POR PEÇA', margin, yPos);
+            yPos += 8;
+            
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+            const indent = margin + 5;
+            doc.text('Custo Material/m² = Preço Metro Linear ÷ Largura Material (m)', indent, yPos);
+            yPos += 5;
+            doc.text('Área Peça (m²) = (Largura × Altura em cm) ÷ 10.000', indent, yPos);
+            yPos += 5;
+            doc.text('Custo Material Peça = Área (m²) × Custo Material/m²', indent, yPos);
+            yPos += 8;
+            
+            doc.setFont(undefined, 'italic');
+            doc.setTextColor(107, 107, 107);
+            doc.text('Exemplo: Material SOFT PU R$ 35/m (largura 0,50m) → Custo = R$ 70/m²', indent, yPos);
+            yPos += 4;
+            doc.text('Peça 10×10cm (0,01m²) → Custo Material = R$ 0,70', indent, yPos);
+            yPos += 12;
+            
+            // Seção 2: Custo da Máquina
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.text('2. CUSTO DA MÁQUINA POR PEÇA', margin, yPos);
+            yPos += 8;
+            
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+            doc.text('Folha Mensal = Nº Operadores × Salário/Operador', indent, yPos);
+            yPos += 5;
+            doc.text('Custo MOD/Hora = Folha Mensal ÷ Horas Mensais', indent, yPos);
+            yPos += 5;
+            
+            const custosFixosMes = (scenario.custoManutencao || 0) + (scenario.custoDepreciacao || 0) + 
+                                   (scenario.custoAluguel || 0) + (scenario.outrosCustos || 0);
+            const custosFixosHora = custosFixosMes / scenario.horasMensais;
+            
+            doc.text('Custos Fixos/Hora = (Manutenção + Depreciação + Aluguel + Outros) ÷ Horas/Mês', indent, yPos);
+            yPos += 5;
+            doc.text('Custo/Hora Máquina = Energia + MOD + Custos Fixos', indent, yPos);
+            yPos += 5;
+            doc.text('Custo/Segundo = Custo Horário ÷ 3.600', indent, yPos);
+            yPos += 8;
+            
+            doc.text('Tempo de Corte:', indent, yPos);
+            yPos += 5;
+            doc.text(`  • Perímetro (cm) = 2 × (Largura + Altura)`, indent, yPos);
+            yPos += 5;
+            doc.text(`  • Tempo (s) = Tempo Base + (Perímetro × Fator)`, indent, yPos);
+            yPos += 5;
+            doc.text(`  • Tempo Base: ${scenario.tempoBase}s (pierce/posicionamento)`, indent + 5, yPos);
+            yPos += 5;
+            doc.text(`  • Fator Perímetro: ${scenario.fatorPerimetro} s/cm`, indent + 5, yPos);
+            yPos += 8;
+            
+            doc.text('Custo Máquina Peça = Tempo (s) × Custo/Segundo', indent, yPos);
+            yPos += 10;
+            
+            doc.setFont(undefined, 'italic');
+            doc.setTextColor(107, 107, 107);
+            const custoHoraMaq = scenario.custoEnergia + (folha / scenario.horasMensais) + custosFixosHora;
+            const custoSeg = custoHoraMaq / 3600;
+            doc.text(`Exemplo: Custo Máquina = R$ ${custoHoraMaq.toFixed(2)}/h = R$ ${custoSeg.toFixed(5)}/s`, indent, yPos);
+            yPos += 4;
+            doc.text('Peça 10×10cm: Perímetro 40cm → Tempo 4,62s → Custo Máquina = R$ ' + (4.62 * custoSeg).toFixed(2), indent, yPos);
+            yPos += 12;
+            
+            // Seção 3: Impostos
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.text('3. IMPOSTOS E PRECIFICAÇÃO', margin, yPos);
+            yPos += 8;
+            
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+            const regime = scenario.regimeTributario || 'real';
+            let regimeTexto = '';
+            let impostoBase = '';
+            
+            if (regime === 'presumido') {
+                regimeTexto = 'Lucro Presumido (6,65%)';
+                impostoBase = 'sobre Faturamento';
+            } else if (regime === 'simples') {
+                regimeTexto = 'Simples Nacional (6%)';
+                impostoBase = 'sobre Faturamento';
+            } else {
+                regimeTexto = 'Lucro Real (34%)';
+                impostoBase = 'sobre Lucro';
+            }
+            
+            doc.text(`Regime Tributário: ${regimeTexto}`, indent, yPos);
+            yPos += 5;
+            doc.text(`Base de Cálculo: ${impostoBase}`, indent, yPos);
+            yPos += 5;
+            doc.text('Custo Unitário = Custo Material + Custo Máquina', indent, yPos);
+            yPos += 5;
+            doc.text('Preço Bruto = Custo Unitário × Markup', indent, yPos);
+            yPos += 5;
+            doc.text('Impostos = calculados conforme regime', indent, yPos);
+            yPos += 5;
+            doc.text('Lucro Líquido = Preço - Custo - Impostos', indent, yPos);
+            yPos += 12;
+            
+            // Seção 4: Premissas Operacionais
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.text('4. PARÂMETROS OPERACIONAIS', margin, yPos);
+            yPos += 8;
+            
+            doc.setFontSize(8);
+            doc.setFont(undefined, 'normal');
+            
+            const premissas = [
+                'CAPACIDADE:',
+                `  • Horas/Mês: ${scenario.horasMensais}h`,
+                `  • Eficiência: ${scenario.eficiencia}%`,
+                `  • Tempo Útil: ${(scenario.horasMensais * scenario.eficiencia / 100 * 3600).toFixed(0)}s/mês`,
+                '',
+                'CUSTOS OPERACIONAIS:',
+                `  • Energia: R$ ${scenario.custoEnergia.toFixed(2)}/h`,
+                `  • Operadores: ${scenario.numOperadores} × R$ ${scenario.salarioOperador.toFixed(2)}`,
+                `  • Folha MOD: R$ ${folha.toFixed(2)}/mês`,
+                '',
+                'CUSTOS FIXOS ADICIONAIS:',
+                `  • Manutenção: R$ ${(scenario.custoManutencao || 0).toFixed(2)}/mês`,
+                `  • Depreciação: R$ ${(scenario.custoDepreciacao || 0).toFixed(2)}/mês`,
+                `  • Aluguel/Espaço: R$ ${(scenario.custoAluguel || 0).toFixed(2)}/mês`,
+                `  • Outros Fixos: R$ ${(scenario.outrosCustos || 0).toFixed(2)}/mês`,
+                `  • Total Fixos: R$ ${custosFixosMes.toFixed(2)}/mês`,
+                '',
+                'GARANTIA ESTENDIDA:',
+                `  • Custo: €${(scenario.garantiaAnualEuros || 6000).toFixed(0)}/ano`,
+                `  • Cotação: R$ ${(scenario.cotacaoEuro || 6.20).toFixed(2)}`,
+                `  • Rateio Mensal: R$ ${((scenario.garantiaAnualEuros || 6000) * (scenario.cotacaoEuro || 6.20) * 2 / 24).toFixed(2)}`,
+                '  • Período: Anos 2 e 3',
+                '',
+                'TUBO LASER:',
+                '  • Vida Útil: 25.000 horas',
+                '  • Custo Substituição: €18.000 + 92% impostos',
+                '  • Incluso na Garantia Extendida (anos 2-3)',
+                '',
+                'COMERCIAL:',
+                `  • Markup: ${scenario.markup.toFixed(1)}x`,
+                `  • Regime: ${regimeTexto}`,
+                '',
+                'NÃO INCLUI:',
+                '  • Desperdício de material',
+                '  • Setup/preparação',
+                '  • Paradas não programadas',
+                '  • Marketing e vendas',
+                '  • Overhead administrativo'
+            ];
+            
+            premissas.forEach(linha => {
+                if (yPos > pageHeight - 25) {
+                    doc.addPage();
+                    yPos = margin;
+                }
+                
+                if (linha.includes(':') && !linha.startsWith('  ')) {
+                    doc.setFont(undefined, 'bold');
+                    doc.setTextColor(74, 74, 74);
+                } else {
+                    doc.setFont(undefined, 'normal');
+                    doc.setTextColor(0, 0, 0);
+                }
+                
+                doc.text(linha, indent, yPos);
+                yPos += 4;
+            });
+            
+            // Rodapé
+            const totalPages = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= totalPages; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.setTextColor(150, 150, 150);
+                doc.text(
+                    `Página ${i} de ${totalPages}`,
+                    pageWidth / 2,
+                    pageHeight - 10,
+                    { align: 'center' }
+                );
+            }
+            
+            const fileName = `${scenario.name.replace(/[^a-z0-9]/gi, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+            doc.save(fileName);
+        }
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL'
+            }).format(value);
+        }
+
+        function formatNumber(value, decimals = 0) {
+            return value.toLocaleString('pt-BR', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        // Função para download do catálogo INFINITY
+        function downloadInfinityPDF() {
+            // Criar mensagem informativa
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: white;
+                padding: 30px;
+                border-radius: 12px;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+                z-index: 10000;
+                text-align: center;
+                max-width: 500px;
+            `;
+            
+            modal.innerHTML = `
+                <div style="font-size: 3em; margin-bottom: 15px;">📄</div>
+                <h3 style="color: #2c2c2c; margin-bottom: 15px;">Catálogo INFINITY Line</h3>
+                <p style="color: #6b6b6b; margin-bottom: 20px;">
+                    O catálogo completo está disponível para download.
+                    <br><br>
+                    <strong>Infinity_Line_2023_Catalogo.pdf</strong>
+                </p>
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button onclick="this.parentElement.parentElement.parentElement.remove()" style="background: #e0e0e0; color: #2c2c2c; padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                        Fechar
+                    </button>
+                    <a href="Infinity_Line_2023_Catalogo.pdf" download="Infinity_Line_2023_Catalogo.pdf" style="background: #4a4a4a; color: white; padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block;">
+                        📥 Baixar PDF
+                    </a>
+                </div>
+            `;
+            
+            // Adicionar overlay
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 9999;
+            `;
+            overlay.onclick = () => {
+                document.body.removeChild(overlay);
+                document.body.removeChild(modal);
+            };
+            
+            document.body.appendChild(overlay);
+            document.body.appendChild(modal);
+        }
+
+        window.onload = function() {
+            loadScenariosFromStorage();
+            calcularImpostos(); // Inicializar regime tributário
+            calcularGarantia(); // Inicializar valores de garantia
+            calcularSubstituicao(); // Inicializar valores de substituição
+            addItem(10, 10, 5000, 'Peça Pequena');
+            addItem(20, 15, 3000, 'Peça Média');
+            addItem(30, 25, 1500, 'Peça Grande');
+        };
+    </script>
+</body>
+</html>
